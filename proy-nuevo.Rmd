@@ -604,68 +604,67 @@ Además, la agrupación visual de los puntos ayuda a identificar los núcleos pr
 
 
 ```{r}
-
 # ============================================================
-# Détection de zones avec DBSCAN (Gypaète barbu)
+# Detección de zonas con DBSCAN (Quebrantahuesos)
 # ============================================================
 
 library(dbscan)
 
-# Données : on prend quebr_obj1 (1990-2024) déjà filtré
+# Datos: tomamos quebr_obj1 (1990-2024) ya filtrado
 quebr_db <- quebr_obj1 %>%
   select(decimalLongitude, decimalLatitude) %>%
   drop_na()
 
-# Appliquer DBSCAN
-set.seed(123)  # reproductibilité (DBSCAN est déterministe, mais pour d'éventuelles évolutions)
-eps_deg <- 0.35        # ~78 km – ajuste selon le résultat
+# Aplicar DBSCAN
+set.seed(123)  # reproducibilidad (DBSCAN es determinista, pero para posibles evoluciones)
+eps_deg <- 0.35        # ~78 km – ajustar según el resultado
 min_pts <- 5
 
 db_result <- dbscan(quebr_db, eps = eps_deg, minPts = min_pts)
 
-# Ajouter le cluster aux données
+# Añadir el cluster a los datos
 quebr_obj1$cluster <- db_result$cluster
 
 # ============================================================
-# Subdivision de la zone 1 (Pyrénées)
+# Subdivisión de la zona 1 (Pirineos)
 # ============================================================
 
 library(dbscan)
 library(dplyr)
 library(ggplot2)
 
-# 1. Isoler les points de la zone 1
+# 1. Aislar los puntos de la zona 1
 zona1 <- quebr_obj1 %>% filter(cluster == 1)
 
-# 2. Appliquer DBSCAN uniquement sur cette zone avec un eps plus petit
+# 2. Aplicar DBSCAN únicamente sobre esta zona con un eps más pequeño
 zona1_db <- zona1 %>%
   select(decimalLongitude, decimalLatitude) %>%
   drop_na()
 
-eps_sub <- 0.15    # ~17 km – paramètre plus fin pour diviser les Pyrénées
+eps_sub <- 0.15    # ~17 km – parámetro más fino para dividir los Pirineos
 min_pts_sub <- 4
 
 db_sub <- dbscan(zona1_db, eps = eps_sub, minPts = min_pts_sub)
 
-# 3. Ajouter les sous-clusters
+# 3. Añadir los subclusters
 zona1$subcluster <- db_sub$cluster
 
-# 4. Renommer les sous-clusters pour éviter les conflits
-# On garde le cluster original 1 et on ajoute .1, .2, .3...
+# 4. Renombrar los subclusters para evitar conflictos
+# Conservamos el cluster original 1 y añadimos .1, .2, .3...
 zona1 <- zona1 %>%
   mutate(
     cluster_final = case_when(
       subcluster != 0 ~ as.numeric(paste0("1.", subcluster)),
-      TRUE            ~ NA_real_          # bruit → pas de sous‑zone
+      TRUE            ~ NA_real_          # ruido → sin subzona
     )
   )
 
-# 5. Visualiser le résultat
-cat("Sous-zones dans la zone 1 :", 
+# 5. Visualizar el resultado
+cat("Subzonas en la zona 1:", 
     length(unique(zona1$subcluster[zona1$subcluster != 0])), "\n")
 print(table(zona1$subcluster))
 
-# Carte de la zone 1 subdivisée
+# Mapa de la zona 1 subdividida
 ggplot() +
   geom_polygon(data = map_data("world", region = "Spain"), 
                aes(x = long, y = lat, group = group),
@@ -674,15 +673,15 @@ ggplot() +
              aes(x = decimalLongitude, y = decimalLatitude, 
                  color = factor(subcluster)),
              alpha = 0.7, size = 2) +
-  labs(title = paste("Subdivision de la zone 1 (eps =", eps_sub, "°)"),
+  labs(title = paste("Subdivisión de la zona 1 (eps =", eps_sub, "°)"),
        subtitle = paste(length(unique(zona1$subcluster[zona1$subcluster != 0])), 
-                        "sous-zones détectées"),
-       color = "Sous-zone") +
+                        "subzonas detectadas"),
+       color = "Subzona") +
   coord_fixed(1.3) +
   theme_minimal()
 
-# 6. Merge the sub-clusters back into the main dataframe
-# First, join cluster_final from zona1 into quebr_obj1
+# 6. Fusionar los subclusters con el dataframe principal
+# Primero, unir cluster_final de zona1 a quebr_obj1
 quebr_obj1 <- quebr_obj1 %>%
   left_join(
     zona1 %>% 
@@ -691,7 +690,7 @@ quebr_obj1 <- quebr_obj1 %>%
     by = c("decimalLongitude", "decimalLatitude", "año")
   )
 
-# Then create the final zone_poly column
+# Luego crear la columna final zone_poly
 quebr_obj1 <- quebr_obj1 %>%
   mutate(
     zone_poly = case_when(
@@ -701,7 +700,7 @@ quebr_obj1 <- quebr_obj1 %>%
     )
   )
 
-# Visualize all clusters with subdivisions
+# Visualizar todos los clusters con las subdivisiones
 library(ggplot2)
 spain_map <- map_data("world", region = "Spain")
 
@@ -711,57 +710,59 @@ ggplot() +
   geom_point(data = filter(quebr_obj1, !is.na(zone_poly)),
              aes(x = decimalLongitude, y = decimalLatitude, color = factor(zone_poly)),
              alpha = 0.6, size = 1.5) +
-  labs(title = paste("Zones homogènes (DBSCAN, eps =", eps_deg, "°, minPts =", min_pts, ")"),
-       subtitle = "Zone 1 subdivisée",
-       color = "Zone") +
+  labs(title = paste("Zonas homogéneas (DBSCAN, eps =", eps_deg, "°, minPts =", min_pts, ")"),
+       subtitle = "Zona 1 subdividida",
+       color = "Zona") +
   coord_fixed(1.3) +
   theme_minimal()
 ```
+Para identificar las zonas geográficas donde se concentran los avistamientos del quebrantahuesos, aplicamos el algoritmo DBSCAN sobre el conjunto completo de observaciones. Este primer análisis nos permitió distinguir varios núcleos, pero la zona correspondiente a los Pirineos (zona 1) concentraba una cantidad enorme de puntos, lo que impedía apreciar posibles diferencias internas dentro de esta gran cordillera. Por eso, decidimos aplicar una segunda pasada del mismo algoritmo exclusivamente sobre esa zona, utilizando un parámetro de distancia más fino. Los puntos que el algoritmo no pudo clasificar quedan como ruido y se muestran aparte, sin formar parte de ningún polígono.
+
 
 
 ```{r}
 # ============================================================
-# GYPAÈTE – Polygones des sous‑zones uniquement (pas de zone 1)
+# QUEBRANTAHUESOS – Polígonos de las subzonas únicamente (sin zona 1)
 # ============================================================
 
-# 1. Créer la colonne zone_poly SANS la zone 1 globale
+# 1. Crear la columna zone_poly SIN la zona 1 global
 quebr_obj1 <- quebr_obj1 %>%
   mutate(
     zone_poly = case_when(
-      # Sous-zones de la zone 1
+      # Subzonas de la zona 1
       cluster == 1 & !is.na(cluster_final) & cluster_final != 1 ~ as.character(cluster_final),
-      # Autres clusters (ni bruit, ni zone 1)
+      # Otros clusters (ni ruido, ni zona 1)
       cluster != 0 & cluster != 1                               ~ as.character(cluster),
-      # Tout le reste (bruit, zone 1 non subdivisée) → exclu des polygones
+      # Todo lo demás (ruido, zona 1 no subdividida) → excluido de los polígonos
       TRUE                                                      ~ NA_character_
     )
   )
 
-# 2. Séparer les points qui auront un polygone de ceux qui n’en auront pas
+# 2. Separar los puntos que tendrán un polígono de los que no
 quebr_zones <- quebr_obj1 %>% filter(!is.na(zone_poly))
 quebr_bruit <- quebr_obj1 %>% filter(is.na(zone_poly))
 
-# 3. Convertir en sf
+# 3. Convertir a sf
 quebr_sf_zones <- quebr_zones %>%
   st_as_sf(coords = c("decimalLongitude", "decimalLatitude"), crs = 4326)
 
 quebr_sf_bruit <- quebr_bruit %>%
   st_as_sf(coords = c("decimalLongitude", "decimalLatitude"), crs = 4326)
 
-# 4. Polygones : un par valeur de zone_poly (pas de zone 1 possible)
+# 4. Polígonos: uno por cada valor de zone_poly (sin zona 1 posible)
 quebr_polygons_final <- quebr_sf_zones %>%
   group_by(zone_poly) %>%
   summarise(geometry = st_combine(geometry)) %>%
   st_convex_hull()
 
-# Sécurité : supprimer toute zone qui serait encore "1"
+# Seguridad: eliminar cualquier zona que aún sea "1"
 quebr_polygons_final <- quebr_polygons_final %>%
   filter(zone_poly != "1")
 
-# 5. Palette et carte
+# 5. Paleta y mapa
 pal_quebr_zones <- colorFactor("Set1", domain = quebr_polygons_final$zone_poly)
 
-# Extraire les coordonnées pour leaflet
+# Extraer las coordenadas para leaflet
 quebr_sf_zones$lng <- st_coordinates(quebr_sf_zones)[, 1]
 quebr_sf_zones$lat <- st_coordinates(quebr_sf_zones)[, 2]
 quebr_sf_bruit$lng <- st_coordinates(quebr_sf_bruit)[, 1]
@@ -769,36 +770,41 @@ quebr_sf_bruit$lat <- st_coordinates(quebr_sf_bruit)[, 2]
 
 leaflet() %>%
   addProviderTiles(providers$CartoDB.Positron) %>%
-  # Polygones des sous‑zones et autres clusters
+  # Polígonos de las subzonas y otros clusters
   addPolygons(
     data = quebr_polygons_final,
     color = ~pal_quebr_zones(zone_poly),
     weight = 2,
     fillOpacity = 0.3,
-    label = ~paste("Zone", zone_poly)
+    label = ~paste("Zona", zone_poly)
   ) %>%
-  # Points des zones
+  # Puntos de las zonas
   addCircleMarkers(
     data = quebr_sf_zones,
     lng = ~lng, lat = ~lat,
     color = ~pal_quebr_zones(zone_poly),
     radius = 3, fillOpacity = 0.5,
-    label = ~paste("Zone", zone_poly)
+    label = ~paste("Zona", zone_poly)
   ) %>%
-  # Points de bruit en gris
+  # Puntos de ruido en gris
   addCircleMarkers(
     data = quebr_sf_bruit,
     lng = ~lng, lat = ~lat,
     color = "gray", radius = 2, fillOpacity = 0.4,
-    label = "Bruit"
+    label = "Ruido"
   ) %>%
   addLegend(
     position = "bottomright",
     pal = pal_quebr_zones,
     values = quebr_polygons_final$zone_poly,
-    title = "Zones (Gypaète)"
+    title = "Zonas (Quebrantahuesos)"
   )
 ```
+
+Una vez aplicado el DBSCAN y subdividida la zona de los Pirineos, generamos los polígonos que delimitan cada una de estas subzonas mediante envolventes convexas. Para evitar que la zona 1 original (demasiado grande y genérica) apareciera como un polígono que englobara todo, la excluimos deliberadamente de la representación, conservando únicamente sus subdivisiones. Los puntos que el algoritmo no pudo clasificar en ninguna zona se muestran en gris, como ruido, para no perder información pero dejando claro que no pertenecen a ningún núcleo definido. El resultado es un mapa donde cada subzona tiene su propio polígono de color, lo que permite visualizar de forma clara los distintos núcleos de presencia del quebrantahuesos.
+
+
+
 
 ```{r}
 # ============================================================
@@ -911,6 +917,9 @@ leaflet() %>%
     title = NULL
   )
 ```
+
+Para el lince ibérico aplicamos el mismo algoritmo DBSCAN que con el quebrantahuesos, pero ajustando los parámetros a la distribución más concentrada de esta especie en el sur de España. El resultado son varias zonas bien definidas que se corresponden con los principales núcleos de población. Cada zona se representa con un polígono de color y los puntos en su interior comparten ese mismo color. A diferencia del quebrantahuesos, aquí no fue necesario subdividir ninguna zona porque los núcleos ya aparecían bien separados desde el primer análisis. Los puntos que el algoritmo no pudo clasificar se muestran en gris, como ruido, lo que permite visualizar observaciones aisladas que no pertenecen a ningún núcleo principal pero que pueden tener interés para detectar posibles expansiones o avistamientos esporádicos fuera de las áreas habituales.
+
 
 
 
@@ -1519,7 +1528,7 @@ Pequeña limpieza de datos para OBJETIVO 3
 EXCLUIMOS los datos antes de 2007, porque resulta ser un error de ingresar datos.
 
 ```{r}
-quebr_sf_clusters <- quebr_sf_zones[quebr_sf_zones$year > 2007,]
+quebr_sf_clusters <- quebr_sf_clusters[quebr_sf_clusters$year > 2007,]
 library(sf)
 
 coords <- st_coordinates(quebr_sf_clusters)
