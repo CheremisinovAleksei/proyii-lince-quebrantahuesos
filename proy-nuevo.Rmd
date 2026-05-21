@@ -287,10 +287,10 @@ En general, se observa que el lince ibérico presenta una distribución más con
 
 ```{r}
 # ============================================================
-# OBJECTIF 2 – Impact des aires protégées
+# OBJETIVO 2 – Impacto de las áreas protegidas
 # ============================================================
 
-# 1. Chargement / mise en cache des aires protégées
+# 1. Carga / caché de las áreas protegidas
 processed_data_file <- "protected_areas_spain.rds"
 
 if (file.exists(processed_data_file)) {
@@ -300,18 +300,7 @@ if (file.exists(processed_data_file)) {
   poly1 <- st_read("poly1/WDPA_Apr2026_Public_shp-polygons.shp", quiet = TRUE)
   poly2 <- st_read("poly2/WDPA_Apr2026_Public_shp-polygons.shp", quiet = TRUE)
   
-      # Diagnostic : où se trouve l'Espagne ?
-  cat("\n--- DIAGNOSTIC DES FICHIERS WDPA ---\n")
-  for (nom in c("poly0", "poly1", "poly2")) {
-    nb <- sum(get(nom)$ISO3 == "ESP", na.rm = TRUE)
-    if (nb > 0) {
-      cat(" ✔ ", nom, " contient ", nb, " polygone(s) espagnol(s)\n", sep = "")
-    } else {
-      cat(" ✖ ", nom, " ne contient aucun polygone espagnol\n", sep = "")
-    }
-  }
-  cat("-------------------------------------\n")
-  
+     
   protected_sf_spain <- rbind(poly0, poly1, poly2) %>%
     filter(ISO3 == "ESP")
   
@@ -321,157 +310,180 @@ if (file.exists(processed_data_file)) {
 
 
 
-# Simplification pour les cartes (une seule fois)
+# Simplificación para los mapas (una sola vez)
 protected_sf_map <- st_simplify(protected_sf_spain, dTolerance = 0.005)
 ```
 
 
 ```{r}
 # ============================================================
-# OBJECTIF 2 – Impact des aires protégées (avec prise en compte
-#               de l’année de création des aires)
+# OBJETIVO 2 – Impacto de las áreas protegidas (teniendo en cuenta
+#               el año de creación de las áreas)
 # ============================================================
 
-# 2. Création des objets sf des observations
+# 2. Creación de los objetos sf de las observaciones
 lynx_sf <- st_as_sf(lynx_obj1, coords = c("decimalLongitude", "decimalLatitude"),
                     crs = 4326, remove = FALSE)
 quebr_sf <- st_as_sf(quebr_obj1, coords = c("decimalLongitude", "decimalLatitude"),
                      crs = 4326, remove = FALSE)
 
-# 3. Fonction pour déterminer si un point est dans une aire protégée
-#    qui existait l’année de l’observation
+# 3. Función para determinar si un punto está dentro de un área protegida
+#    que existía en el año de la observación
 in_protected_by_year <- function(points_sf, protected_sf) {
-  # points_sf doit contenir une colonne año
-  # protected_sf doit contenir STATUS_YR (0 ou NA = toujours existante)
   
-  # Remplacer les STATUS_YR manquants ou nuls par 0
+  # Reemplazar los STATUS_YR faltantes o nulos por 0
   protected_sf <- protected_sf %>%
     mutate(STATUS_YR = ifelse(is.na(STATUS_YR) | STATUS_YR == 0, 0, STATUS_YR))
   
-  # Initialiser le résultat à FALSE
+  # Inicializar el resultado a FALSE
   points_sf$in_protected <- FALSE
   
-  # Boucler sur les années uniques
+  # Iterar sobre los años únicos
   for (yr in unique(points_sf$año)) {
-    # Aire protégées existantes l'année yr
+    # Áreas protegidas existentes en el año yr
     prot_existing <- protected_sf %>% filter(STATUS_YR <= yr)
     if (nrow(prot_existing) == 0) next
     
-    # Indices des points de cette année
+    # Índices de los puntos de ese año
     idx <- which(points_sf$año == yr)
-    # Intersection avec les aires existantes
+    # Intersección con las áreas existentes
     inter <- lengths(st_intersects(points_sf[idx, ], prot_existing)) > 0
     points_sf$in_protected[idx] <- inter
   }
   points_sf
 }
 
-# 3. Intersection with protected areas (with caching to avoid recomputation)
+# 3. Intersección con las áreas protegidas (con caché para evitar recalcular)
 lynx_cache <- "lynx_sf_protected.rds"
 quebr_cache <- "quebr_sf_protected.rds"
 
 if (file.exists(lynx_cache)) {
   lynx_sf <- readRDS(lynx_cache)
-  message("Lynx spatial data with protection status loaded from cache.")
+  message("Datos espaciales del lince con estado de protección cargados desde caché.")
 } else {
   lynx_sf <- in_protected_by_year(lynx_sf, protected_sf_spain)
   saveRDS(lynx_sf, lynx_cache)
-  message("Lynx protection status computed and cached.")
+  message("Estado de protección del lince calculado y guardado en caché.")
 }
 
 if (file.exists(quebr_cache)) {
   quebr_sf <- readRDS(quebr_cache)
-  message("Bearded vulture spatial data with protection status loaded from cache.")
+  message("Datos espaciales del quebrantahuesos con estado de protección cargados desde caché.")
 } else {
   quebr_sf <- in_protected_by_year(quebr_sf, protected_sf_spain)
   saveRDS(quebr_sf, quebr_cache)
-  message("Bearded vulture protection status computed and cached.")
+  message("Estado de protección del quebrantahuesos calculado y guardado en caché.")
 }
 
-# 4. Version data frame pour les graphiques
+# 4. Versión data frame para los gráficos
 lynx_obj2  <- st_drop_geometry(lynx_sf)
 quebr_obj2 <- st_drop_geometry(quebr_sf)
 
-# ─── Graphiques d'évolution par zone (inchangé) ─────────────
+# ─── Gráficos de evolución por zona  ─────────────
 plot_evolution <- function(df, species_name) {
   df %>%
     filter(año >= 1990) %>%
-    mutate(Zone = ifelse(in_protected, "Protégée", "Non protégée")) %>%
+    mutate(Zone = ifelse(in_protected, "Protegida", "No protegida")) %>%
     count(año, Zone, name = "count") %>%
     complete(año = 1990:2024, Zone, fill = list(count = 0)) %>%
     ggplot(aes(x = año, y = count, color = Zone)) +
     geom_line(linewidth = 1) +
     geom_point(size = 2) +
-    scale_color_manual(values = c("Protégée" = "#2E7D32", 
-                                   "Non protégée" = "#C62828")) +
-    labs(title = paste("Évolution des observations de", species_name),
-         x = "Année", y = "Nombre d'observations") +
+    scale_color_manual(values = c("Protegida" = "#2E7D32", 
+                                   "No protegida" = "#C62828")) +
+    labs(title = paste("Evolución de las observaciones de", species_name),
+         x = "Año", y = "Número de observaciones") +
     theme_minimal() +
     theme(legend.position = "bottom")
 }
 
-plot_evolution(lynx_obj2, "Lynx ibérique")
-plot_evolution(quebr_obj2, "Gypaète barbu")
+plot_evolution(lynx_obj2, "Lince ibérico")
+plot_evolution(quebr_obj2, "Quebrantahuesos")
 
-# ─── Heatmap de croissance période à période (inchangé) ─────
-target_years <- c(2007, 2010, 2013, 2018, 2020, 2021, 2022, 2023, 2024)
+```
+En este primer gráfico, hemos decidido representar la evolución del lince y del quebrantahuesos tanto en zonas protegidas como no protegidas. Podemos observar que el número de linces en las zonas protegidas es siempre superior al de las zonas no protegidas. Sin embargo, las evoluciones de ambas curvas suelen seguir tendencias distintas. Es crucial mencionar que no estamos hablando en absoluto de los mismos volúmenes. Las observaciones de lince se estancan en torno a los 40 individuos o avistamientos al año, mientras que el quebrantahuesos supera los 1500. Esto demuestra que el estado de la población o la facilidad para observar a ambas especies es radicalmente distinto. En el caso del lince, la curva verde (zona protegida) despega hacia 2007-2008, pero la curva roja (zona no protegida) se mantiene plana hasta aproximadamente 2018. Esto nos permite plantear la hipótesis de que la población primero tuvo que consolidarse en las reservas antes de expandirse (o dispersarse) hacia las zonas no protegidas. Por otro lado, en el gráfico del quebrantahuesos notamos que las evoluciones van muy a la par y que ambas curvas muestran la misma tendencia. Al igual que con el lince, el número de quebrantahuesos en las áreas protegidas también es siempre mayor que en las no protegidas.
 
-prepare_period_data <- function(df, species_name) {
-  df %>%
+```{r, fig.width=14, fig.height=6}
+
+# ─── Heatmap de crecimiento período a período (DOS GRÁFICOS SEPARADOS) ─────
+
+target_years_lynx <- c(2007, 2009, 2010, 2013, 2018, 2020, 2021, 2022, 2023, 2024)
+target_years_quebr <- c(2008, 2010, 2012, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024)
+
+create_heatmap <- function(df, species_name, target_years) {
+  
+  period_data <- df %>%
     filter(año %in% target_years) %>%
-    mutate(zone = ifelse(in_protected, "Protégée", "Non protégée")) %>%
+    mutate(zone = ifelse(in_protected, "Protegida", "No protegida")) %>%
     group_by(año, zone) %>%
     summarise(total = n(), .groups = "drop") %>%
     complete(año = target_years, zone, fill = list(total = 0)) %>%
     mutate(species = species_name)
+  
+  heatmap_data <- period_data %>%
+    group_by(zone) %>%
+    arrange(año) %>%
+    mutate(
+      prev_year  = lag(año),
+      prev_total = lag(total),
+      period     = paste0(prev_year, "-", año),
+      delta_pct  = ifelse(!is.na(prev_total) & prev_total >= 5,
+                          round((total - prev_total) / prev_total * 100, 1), NA),
+      label_text = case_when(
+        is.na(prev_total)  ~ "N/A",
+        prev_total < 5     ~ paste0(prev_total, " → ", total),
+        delta_pct > 0      ~ paste0("+", delta_pct, "%"),
+        TRUE               ~ paste0(delta_pct, "%")
+      )
+    ) %>%
+    filter(!is.na(period)) %>%
+    mutate(period = factor(period, levels = unique(period)))
+  
+  ggplot(heatmap_data, aes(x = period, y = zone, fill = delta_pct)) +
+    geom_tile(color = "white", linewidth = 0.8) +
+    geom_text(aes(label = label_text, color = is.na(delta_pct) | abs(delta_pct) < 50),
+              size = 3.5, fontface = "bold", show.legend = FALSE) +
+    scale_color_manual(values = c("TRUE" = "black", "FALSE" = "white")) +
+    scale_fill_gradient2(low = "#C62828", mid = "#FFF9C4", high = "#2E7D32",
+                         midpoint = 0, limits = c(-100, 150), oob = scales::squish,
+                         na.value = "grey90", name = "Crecimiento (%)") +
+    labs(title = paste(species_name, "- Cambio período a período por zona"),
+         x = "Período de comparación", y = NULL) +
+    theme_minimal(base_size = 12) +
+    theme(axis.text.x = element_text(angle = 45, hjust = 1),
+          strip.text = element_text(face = "bold", size = 13),
+          panel.grid = element_blank())
 }
 
-combined <- bind_rows(
-  prepare_period_data(lynx_obj2, "Lynx ibérique"),
-  prepare_period_data(quebr_obj2, "Gypaète barbu")
-)
+# Heatmap Lince
+create_heatmap(lynx_obj2, "Lince ibérico", target_years_lynx)
 
-heatmap_data <- combined %>%
-  group_by(species, zone) %>%
-  arrange(año) %>%
-  mutate(
-    prev_year  = lag(año),
-    prev_total = lag(total),
-    period     = paste0(prev_year, "-", año),
-    delta_pct  = ifelse(!is.na(prev_total) & prev_total >= 5,
-                        round((total - prev_total) / prev_total * 100, 1), NA),
-    label_text = case_when(
-      is.na(prev_total)  ~ "N/A",
-      prev_total < 5     ~ paste0(prev_total, " → ", total),
-      delta_pct > 0      ~ paste0("+", delta_pct, "%"),
-      TRUE               ~ paste0(delta_pct, "%")
-    )
-  ) %>%
-  filter(!is.na(period)) %>%
-  mutate(period = factor(period, levels = unique(period)))
+# Heatmap Quebrantahuesos
+create_heatmap(quebr_obj2, "Quebrantahuesos", target_years_quebr)  +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1, size = 7),  # texto más pequeño
+    plot.margin = margin(10, 10, 10, 30)  # márgenes más grandes
+  )
+```
+Para evitar los sesgos vinculados a los números muy pequeños, hemos decidido mostrar la evolución en cifras absolutas cuando los valores de partida son demasiado bajos, evitando así porcentajes distorsionados o matemáticamente absurdos. Hemos optado por representar mediante un mapa de calor (heatmap) la evolución porcentual, período a período, de cada especie en las zonas protegidas frente a las no protegidas.
 
-ggplot(heatmap_data, aes(x = period, y = zone, fill = delta_pct)) +
-  geom_tile(color = "white", linewidth = 0.8) +
-  geom_text(aes(label = label_text, color = is.na(delta_pct) | abs(delta_pct) < 50),
-            size = 3.5, fontface = "bold", show.legend = FALSE) +
-  scale_color_manual(values = c("TRUE" = "black", "FALSE" = "white")) +
-  facet_wrap(~ species, ncol = 1) +
-  scale_fill_gradient2(low = "#C62828", mid = "#FFF9C4", high = "#2E7D32",
-                       midpoint = 0, limits = c(-100, 150), oob = scales::squish,
-                       na.value = "grey90", name = "Croissance (%)") +
-  labs(title = "Changement période à période par zone",
-       x = "Période de comparaison", y = NULL) +
-  theme_minimal(base_size = 12) +
-  theme(axis.text.x = element_text(angle = 45, hjust = 1),
-        strip.text = element_text(face = "bold", size = 13),
-        panel.grid = element_blank())
+En el gráfico del lince, es difícil sacar conclusiones categóricas: la evolución en las zonas no protegidas es muy errática debido a los bajos volúmenes. Sin embargo, notamos que las direcciones de las tendencias son similares entre 2021 y 2024 (ambas zonas suben y bajan al mismo tiempo), aunque con porcentajes bastante alejados. En los años previos, más que evoluciones opuestas, lo que se observa es una extrema volatilidad propia de poblaciones muy reducidas.
 
-# ─── Proportion d'observations par zone (inchangé) ─────────
+Por su parte, el mapa de calor del quebrantahuesos muestra evoluciones mucho más sincronizadas entre ambas zonas, tal y como habíamos intuido en el primer gráfico. Desde 2014 hasta 2022, la tendencia es prácticamente idéntica en cuanto a períodos de crecimiento o declive. No obstante, se aprecian algunas divergencias puntuales, como en los períodos 2014-2015 o 2022-2023, donde las dinámicas de las zonas difieren ligeramente.
+
+En conclusión, es necesario hacer una distinción clara entre ambas especies. En el caso del lince, este gráfico realmente no nos permite sacar grandes conclusiones: los volúmenes son tan bajos y erráticos que no se observa una influencia clara de las zonas protegidas sobre las dinámicas de las zonas no protegidas. Por el contrario, en el caso del quebrantahuesos, la lectura es muy distinta. La fuerte similitud en las variaciones sugiere una estrecha interconexión (una dinámica de "fuente-sumidero"). Las zonas protegidas actúan como el núcleo vital y el motor de la especie: los factores globales afectan a ambas zonas a la vez, y cuando la población prospera en las áreas protegidas, el excedente termina expandiéndose hacia los territorios no protegidos.
+```{r}
+
+
+# ─── Proporción de observaciones por zona (sin cambios) ─────────
+
+
 pct_data <- combined %>%
   group_by(species, año) %>%
   mutate(pct = round(total / sum(total) * 100, 1)) %>%
   ungroup() %>%
   filter(sum(total) > 0)
+
 
 ggplot(pct_data, aes(x = factor(año), y = pct, fill = zone)) +
   geom_col(position = "fill", width = 0.7) +
@@ -480,29 +492,39 @@ ggplot(pct_data, aes(x = factor(año), y = pct, fill = zone)) +
   scale_y_continuous(labels = percent_format()) +
   scale_fill_manual(values = c("Protégée" = "#2E7D32", "Non protégée" = "#C62828"), name = NULL) +
   facet_wrap(~ species, ncol = 1) +
-  labs(title = "Part des observations à l'intérieur/hors aires protégées",
-       x = "Année", y = "Proportion") +
+  labs(title = "Proporción de observaciones dentro/fuera de áreas protegidas",
+       x = "Año", y = "Proporción") +
   theme_minimal(base_size = 12) +
   theme(legend.position = "bottom", strip.text = element_text(face = "bold", size = 13),
         panel.grid.major.x = element_blank(),
         axis.text.x = element_text(angle = 45, hjust = 1))
-# ─── Cartes interactives (time‑aware protected areas) ─────────
+```
+En este gráfico, comparamos la proporción de observaciones dentro y fuera de las áreas protegidas. Observamos que, en el caso del lince, entre 2008 y 2017 existe una mayoría aplastante de avistamientos en zonas protegidas, rondando casi siempre el 100% y siempre por encima del 95,8%. A partir de 2018 la situación comienza a reequilibrarse, aunque manteniendo siempre la mayoría en las áreas protegidas. Esto refuerza nuestra hipótesis anterior: los linces primero se desarrollaron y consolidaron en los espacios protegidos antes de empezar a salir gradualmente a partir de 2018. De hecho, entre 2019 y 2024, el porcentaje de linces en zonas no protegidas muestra una clara tendencia al alza.
 
-# Prepare protected areas with their status year
-# (use the same protected_sf_map but keep STATUS_YR)
-protected_sf_map <- protected_sf_spain %>%
-  st_simplify(dTolerance = 0.005) %>%
+En cuanto al quebrantahuesos, la mayoría de los avistamientos también se producen en zonas protegidas. Sin embargo, a diferencia del lince, su proporción se mantiene mucho más constante a lo largo de los años. Esto tiene mucha lógica tratándose de un ave capaz de recorrer enormes distancias, para la cual los límites territoriales de las reservas son mucho más permeables.
+
+Todo esto nos demuestra que las zonas protegidas siguen siendo el hábitat núcleo de ambas especies, pero que también tienen una presencia importante fuera de ellas. Por ejemplo, entre 2017 y 2020, más del 40% de las observaciones del quebrantahuesos se produjeron fuera de zonas protegidas; y para el lince, años como 2018 y 2024 registran un 43,8% y un 46,2% de registros en zonas no protegidas, respectivamente.
+
+Por último, es fundamental tener en cuenta un posible "sesgo de observación" (o sesgo de muestreo): es muy probable que los científicos, técnicos y aficionados se dirijan prioritariamente a las reservas naturales para avistar a estos animales, lo que podría estar inflando artificialmente la proporción de registros en las zonas protegidas en comparación con la realidad.
+
+
+```{r}
+
+# ============================================================
+# Mapas interactivos – Lince y Quebrantahuesos 
+# ============================================================
+
+# Preparar áreas protegidas con año de estado
+protected_sf_map <- protected_sf_map %>%
   mutate(
     status_yr = ifelse(is.na(STATUS_YR) | STATUS_YR == 0, 0, STATUS_YR)
   )
 
-# Color palettes (unchanged)
-pal_lynx    <- colorFactor(c("#006d2c", "#e6550d"), domain = c(TRUE, FALSE))
-pal_vulture <- colorFactor(c("#2b8cbe", "#c51b8a"), domain = c(TRUE, FALSE))
-
-make_map <- function(sp_sf, species_name, pal, map_id) {
-  # Extract coordinates and year
-  sp_data <- sp_sf %>%
+# Función simple para crear un mapa
+crear_mapa <- function(sp_sf, nombre, pal, map_id) {
+  
+  # Datos
+  datos <- sp_sf %>%
     filter(año >= 2000) %>%
     mutate(
       lng = st_coordinates(.)[, 1],
@@ -511,135 +533,78 @@ make_map <- function(sp_sf, species_name, pal, map_id) {
     ) %>%
     st_drop_geometry()
   
-  # JavaScript to capture click coordinates
-  click_js <- sprintf("
+  # Coordenadas al clic
+  js_clic <- sprintf("
     function(el, x) {
       var map = this;
-      var coordBox = document.getElementById('coords-%s');
+      var box = document.getElementById('coords-%s');
       map.on('click', function(e) {
-        var lat = e.latlng.lat.toFixed(5);
-        var lng = e.latlng.lng.toFixed(5);
-        coordBox.innerHTML = '<b>Lat:</b> ' + lat + '&nbsp;&nbsp;<b>Lon:</b> ' + lng;
+        box.innerHTML = '<b>Lat:</b> ' + e.latlng.lat.toFixed(5) + '&nbsp;&nbsp;<b>Lon:</b> ' + e.latlng.lng.toFixed(5);
       });
     }", map_id)
-
-  # JavaScript to filter protected areas when the year slider changes
-  filter_js <- sprintf("
-    function(el, x) {
-      // Find the slider for this map
-      var sliderId = 'year_slider_%s';
-      var slider = document.getElementById(sliderId);
-      if (!slider) return;
-      
-      // Function to update the polygons based on the current slider value
-      function updatePolys(year) {
-        // The protected areas are stored in the geojson layer
-        x.eachLayer(function(layer) {
-          if (layer.feature && layer.feature.properties.status_yr !== undefined) {
-            var status = layer.feature.properties.status_yr;
-            // Show layer if it existed in that year (status=0 means always existed)
-            if (status === 0 || status <= year) {
-              layer.setStyle({fillOpacity: 0.2, opacity: 1});
-            } else {
-              layer.setStyle({fillOpacity: 0, opacity: 0});
-            }
-          }
-        });
-      }
-      
-      // Initial update with the default slider value
-      updatePolys(slider.value);
-      
-      // Listen for changes on the slider
-      slider.addEventListener('input', function(e) {
-        updatePolys(e.target.value);
-      });
-      
-      // Also listen for the crosstalk filter event (triggered by the slider)
-      // This may be needed if the slider is generated by Crosstalk
-      slider.addEventListener('change', function(e) {
-        updatePolys(e.target.value);
-      });
-    }", map_id)
-
+  
+  # Interfaz
   tagList(
-    # Coordinate display
     tags$div(
       id = paste0("coords-", map_id),
       style = "font-family: monospace; font-size: 13px; margin-bottom: 4px; padding: 4px 8px;
                background: #f8f9fa; border-radius: 4px; display: inline-block;",
-      HTML("Cliquez sur la carte pour afficher les coordonnées")
+      HTML("Haga clic para ver coordenadas")
     ),
-    # Year slider
     filter_slider(
-      paste0("year_slider_", map_id),
-      label = "Filtrer par année :",
-      sharedData = SharedData$new(sp_data, group = paste0(map_id, "_group")),
-      column = ~año,
-      step = 1,
-      sep = "",
-      width = "100%"
+      paste0("slider_", map_id),
+      label = "Filtrar por año:",
+      sharedData = SharedData$new(datos, group = map_id),
+      column = ~año, step = 1, sep = "", width = "100%"
     ),
-    # Leaflet map
-    leaflet(SharedData$new(sp_data, group = paste0(map_id, "_group")),
-            width = "100%", height = 500) %>%
+    leaflet(SharedData$new(datos, group = map_id), width = "100%", height = 400) %>%
       addProviderTiles(providers$CartoDB.Positron) %>%
-      # Add protected areas as geojson with status_yr property
       addPolygons(
         data = protected_sf_map,
-        color = "#2ca25f",
-        weight = 1,
-        fillOpacity = 0.2,
-        group = "Aires protégées",
-        label = ~paste0(DESIG_ENG, " (", 
-                        ifelse(status_yr == 0, "toujours existante", 
-                               paste("créée en", status_yr)), ")"),
-        popup = ~paste0("<b>", DESIG_ENG, "</b><br>Statut: ",
-                        ifelse(status_yr == 0, "toujours existante", 
-                               paste("créée en", status_yr))),
-        options = pathOptions(className = "protected-area")
+        color = "#2ca25f", weight = 1, fillOpacity = 0.2,
+        group = "Áreas protegidas"
       ) %>%
-      # Add observation points
       addCircleMarkers(
         lng = ~lng, lat = ~lat, color = ~pal(protected),
-        radius = 4, stroke = TRUE, weight = 1, fillOpacity = 0.85,
-        popup = ~paste0("<b>", species_name, "</b> (", año, ")<br>",
-                        "Statut : ", ifelse(protected, "Intérieur protégé", "Extérieur protégé"), "<br>",
-                        round(lng, 4), ", ", round(lat, 4))
+        radius = 2, fillOpacity = 0.7,
+        popup = ~paste0("<b>", nombre, "</b> (", año, ")<br>",
+                        ifelse(protected, "Protegido", "No protegido"))
       ) %>%
-      addLayersControl(
-        overlayGroups = "Aires protégées",
-        options = layersControlOptions(collapsed = FALSE)
-      ) %>%
-      addFullscreenControl(pseudoFullscreen = TRUE) %>%
-      addLegend(
-        position = "bottomright",
-        colors = c(pal(TRUE), pal(FALSE)),
-        labels = c("Intérieur protégé", "Extérieur protégé"),
-        title = species_name,
-        opacity = 0.9
-      ) %>%
-      # Apply the click coordinate capture
-      htmlwidgets::onRender(click_js) %>%
-      # Apply the time filtering of protected areas
-      htmlwidgets::onRender(filter_js)
+      addLegend(position = "bottomright",
+                colors = c(pal(TRUE), pal(FALSE)),
+                labels = c("Protegido", "No protegido"), title = nombre) %>%
+      htmlwidgets::onRender(js_clic)
   )
 }
 
-map_lynx    <- make_map(lynx_sf,  "Lynx ibérique",    pal_lynx,    "lynx")
-map_vulture <- make_map(quebr_sf, "Gypaète barbu",    pal_vulture, "vulture")
-
+# Mostrar los dos mapas
 tagList(
-  tags$h4("Distribution spatiale – Aires protégées (années ≥ 2000)"),
-  tags$p("Déplacez le curseur pour voir uniquement les aires protégées existant l'année sélectionnée."),
-  tags$div(style = "margin-bottom: 40px;", map_lynx),
-  tags$div(style = "margin-bottom: 20px;", map_vulture)
+  tags$h3("Lince ibérico"),
+  crear_mapa(lynx_sf, "Lince ibérico", colorFactor(c("#006d2c", "#e6550d"), c(TRUE, FALSE)), "lynx")
 )
 
 ```
 
+```{r}
+tagList(
+  tags$hr(),
+  tags$h3("Quebrantahuesos"),
+  crear_mapa(quebr_sf, "Quebrantahuesos", colorFactor(c("#2b8cbe", "#c51b8a"), c(TRUE, FALSE)), "quebr")
+)
+
+```
+
+Hemos creado dos mapas interactivos, uno para el lince ibérico y otro para el quebrantahuesos, donde cada punto representa un avistamiento real. Los colores indican si el punto está dentro de un área protegida o fuera de ella. Gracias al deslizador de años, podemos ver cómo han evolucionado las observaciones desde el año 2000, lo que permite detectar desplazamientos de las poblaciones, picos anormales o cambios de tendencia. 
+
+Al cruzar los avistamientos con los polígonos de los espacios protegidos, podemos evaluar si las figuras de protección realmente están amparando a estas especies o si, por el contrario, gran parte de los avistamientos se concentran en zonas desprotegidas. 
+
+Además, la agrupación visual de los puntos ayuda a identificar los núcleos principales de cada especie, una información clave para priorizar los esfuerzos de conservación. En resumen, estos mapas no son solo una visualización atractiva, sino una herramienta práctica para medir la eficacia de las políticas de protección y orientar futuras decisiones.
+
+
+
 
 ```{r}
+
 # ============================================================
 # Détection de zones avec DBSCAN (Gypaète barbu)
 # ============================================================
