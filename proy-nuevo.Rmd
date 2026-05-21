@@ -479,6 +479,16 @@ En conclusión, es necesario hacer una distinción clara entre ambas especies. E
 
 # ─── Proporción de observaciones por zona (sin cambios) ─────────
 
+prepare_period_data <- function(df, species_name, target_years) {
+  df %>%
+    filter(año %in% target_years) %>%
+    mutate(zone = ifelse(in_protected, "Protegida", "No protegida")) %>%
+    group_by(año, zone) %>%
+    summarise(total = n(), .groups = "drop") %>%
+    complete(año = target_years, zone, fill = list(total = 0)) %>%
+    mutate(species = species_name)
+}
+
 combined <- bind_rows(
   prepare_period_data(lynx_obj2, "Lince ibérico", target_years_quebr),
   prepare_period_data(quebr_obj2, "Quebrantahuesos", target_years_quebr)
