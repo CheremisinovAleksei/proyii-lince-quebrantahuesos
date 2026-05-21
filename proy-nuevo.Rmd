@@ -804,11 +804,20 @@ leaflet() %>%
 Una vez aplicado el DBSCAN y subdividida la zona de los Pirineos, generamos los polígonos que delimitan cada una de estas subzonas mediante envolventes convexas. Para evitar que la zona 1 original (demasiado grande y genérica) apareciera como un polígono que englobara todo, la excluimos deliberadamente de la representación, conservando únicamente sus subdivisiones. Los puntos que el algoritmo no pudo clasificar en ninguna zona se muestran en gris, como ruido, para no perder información pero dejando claro que no pertenecen a ningún núcleo definido. El resultado es un mapa donde cada subzona tiene su propio polígono de color, lo que permite visualizar de forma clara los distintos núcleos de presencia del quebrantahuesos.
 
 
+A partir de esta metodología, el mapa nos revela tres aspectos clave sobre la distribución actual de la especie:
+
+El gran bastión pirenaico: Lo primero que salta a la vista es ese enorme polígono rojo. Sigue siendo el núcleo principal y el verdadero motor de la especie. Al haber subdividido toda la zona norte, se ve súper claro que, a medida que vamos hacia el oeste (hacia la cordillera Cantábrica), los grupos están más sueltos o fragmentados.
+
+Consolidación de nuevos núcleos: Otro punto muy guay es ver lo que pasa en el resto de la península. Si os fijáis en el sur (Andalucía) y en el centro, ya tenemos polígonos bastante bien definidos. Esto nos demuestra que los programas para reintroducir al ave están funcionando y que realmente se están instalando de forma estable en zonas de las que habían desaparecido.
+
+Los puntos grises como corredores ecológicos: Por último, el tema del "ruido". Para nosotros, estos puntos grises rara vez son errores en los datos. Como es un ave que vuela cientos de kilómetros al día, tiene todo el sentido de que sean ejemplares de paso o explorando. Básicamente, nos están dibujando los corredores o zonas de tránsito que usan para viajar y conectarse entre unas montañas y otras.
+
 
 
 ```{r}
+
 # ============================================================
-# Détection de zones avec DBSCAN et polygones – Lynx ibérique (AVEC OUTLIERS)
+# Detección de zonas con DBSCAN y polígonos – Lince ibérico 
 # ============================================================
 
 library(dbscan)
@@ -817,23 +826,23 @@ library(dplyr)
 library(ggplot2)
 library(leaflet)
 
-# 1. Préparer les données
+# 1. Preparar los datos
 lynx_db <- lynx_obj1 %>%
   select(decimalLongitude, decimalLatitude) %>%
   drop_na()
 
-# 2. Appliquer DBSCAN
+# 2. Aplicar DBSCAN
 eps_deg <- 0.5
 min_pts <- 5
 
 db_lynx <- dbscan(lynx_db, eps = eps_deg, minPts = min_pts)
 lynx_obj1$cluster <- db_lynx$cluster
 
-# Résumé
-cat("Nombre de zones détectées :", length(unique(db_lynx$cluster[db_lynx$cluster != 0])), "\n")
-cat("Points bruit (cluster 0) :", sum(db_lynx$cluster == 0), "\n")
+# Resumen
+cat("Número de zonas detectadas:", length(unique(db_lynx$cluster[db_lynx$cluster != 0])), "\n")
+cat("Puntos ruido (cluster 0):", sum(db_lynx$cluster == 0), "\n")
 
-# 3. Séparer les points classifiés des outliers
+# 3. Separar los puntos clasificados de los outliers
 lynx_sf_clusters <- lynx_obj1 %>%
   filter(cluster != 0) %>%
   st_as_sf(coords = c("decimalLongitude", "decimalLatitude"), crs = 4326, remove = FALSE)
@@ -842,37 +851,37 @@ lynx_sf_noise <- lynx_obj1 %>%
   filter(cluster == 0) %>%
   st_as_sf(coords = c("decimalLongitude", "decimalLatitude"), crs = 4326, remove = FALSE)
 
-# 4. Créer les polygones convex hull (seulement pour les clusters)
+# 4. Crear los polígonos convex hull (solo para los clusters)
 lynx_polygons <- lynx_sf_clusters %>%
   group_by(cluster) %>%
   summarise(geometry = st_combine(geometry)) %>%
   st_convex_hull()
 
-# 5. Palette de couleurs pour les clusters
+# 5. Paleta de colores para los clusters
 pal_lynx_clusters <- colorFactor(
   palette = RColorBrewer::brewer.pal(
     min(8, length(unique(lynx_sf_clusters$cluster))), "Set1"),
   domain = lynx_sf_clusters$cluster
 )
 
-# Extraire les coordonnées pour leaflet
+# Extraer las coordenadas para leaflet
 lynx_sf_clusters$lng <- st_coordinates(lynx_sf_clusters)[, 1]
 lynx_sf_clusters$lat <- st_coordinates(lynx_sf_clusters)[, 2]
 lynx_sf_noise$lng <- st_coordinates(lynx_sf_noise)[, 1]
 lynx_sf_noise$lat <- st_coordinates(lynx_sf_noise)[, 2]
 
-# 6. Carte interactive avec polygones + outliers en gris
+# 6. Mapa interactivo con polígonos + outliers en gris
 leaflet() %>%
   addProviderTiles(providers$CartoDB.Positron) %>%
-  # Polygones des zones
+  # Polígonos de las zonas
   addPolygons(
     data = lynx_polygons,
     color = ~pal_lynx_clusters(cluster),
     weight = 2,
     fillOpacity = 0.2,
-    label = ~paste("Zone", cluster)
+    label = ~paste("Zona", cluster)
   ) %>%
-  # Points des zones (en couleur)
+  # Puntos de las zonas (en color)
   addCircleMarkers(
     data = lynx_sf_clusters,
     lng = ~lng,
@@ -880,15 +889,15 @@ leaflet() %>%
     color = ~pal_lynx_clusters(cluster),
     radius = 3,
     fillOpacity = 0.6,
-    label = ~paste("Zone", cluster),
+    label = ~paste("Zona", cluster),
     popup = ~paste0(
-      "<b>Zone ", cluster, "</b><br>",
+      "<b>Zona ", cluster, "</b><br>",
       "Lat: ", round(decimalLatitude, 4), "<br>",
       "Lon: ", round(decimalLongitude, 4), "<br>",
-      "Année: ", año
+      "Año: ", año
     )
   ) %>%
-  # Points outliers en gris
+  # Puntos outliers en gris
   addCircleMarkers(
     data = lynx_sf_noise,
     lng = ~lng,
@@ -896,31 +905,35 @@ leaflet() %>%
     color = "gray",
     radius = 2,
     fillOpacity = 0.4,
-    label = "Bruit",
+    label = "Ruido",
     popup = ~paste0(
-      "<b>Bruit</b><br>",
+      "<b>Ruido</b><br>",
       "Lat: ", round(decimalLatitude, 4), "<br>",
       "Lon: ", round(decimalLongitude, 4), "<br>",
-      "Année: ", año
+      "Año: ", año
     )
   ) %>%
   addLegend(
     position = "bottomright",
     pal = pal_lynx_clusters,
     values = lynx_sf_clusters$cluster,
-    title = "Zones Lynx"
+    title = "Zonas Lince"
   ) %>%
   addLegend(
     position = "bottomright",
     colors = "gray",
-    labels = "Bruit",
+    labels = "Ruido",
     title = NULL
   )
 ```
 
-Para el lince ibérico aplicamos el mismo algoritmo DBSCAN que con el quebrantahuesos, pero ajustando los parámetros a la distribución más concentrada de esta especie en el sur de España. El resultado son varias zonas bien definidas que se corresponden con los principales núcleos de población. Cada zona se representa con un polígono de color y los puntos en su interior comparten ese mismo color. A diferencia del quebrantahuesos, aquí no fue necesario subdividir ninguna zona porque los núcleos ya aparecían bien separados desde el primer análisis. Los puntos que el algoritmo no pudo clasificar se muestran en gris, como ruido, lo que permite visualizar observaciones aisladas que no pertenecen a ningún núcleo principal pero que pueden tener interés para detectar posibles expansiones o avistamientos esporádicos fuera de las áreas habituales.
 
+Para el lince ibérico aplicamos el mismo algoritmo DBSCAN que con el quebrantahuesos, pero ajustando los parámetros a la distribución más concentrada de esta especie en el sur de España. El resultado son varias zonas bien definidas que se corresponden con los principales núcleos de población. Cada zona se representa con un polígono de color y los puntos en su interior comparten ese mismo color. A diferencia del quebrantahuesos, aquí no fue necesario subdividir ninguna zona porque los núcleos ya aparecían bien separados desde el primer análisis.
 
+Análisis Espacial y el Fenómeno de Dispersión:
+Como podemos observar en el mapa, las poblaciones de lince están muy agrupadas, dibujando cuatro zonas de asentamiento extremadamente claras y compactas. Los puntos que el algoritmo no pudo clasificar se muestran en gris, clasificados como ruido (outliers).
+
+Llama especialmente la atención un único punto gris muy alejado de todas las demás áreas principales. A primera vista, resulta lógico plantear la hipótesis de que se trate de un error en los datos (como una coordenada GPS mal registrada). Sin embargo, no podemos descartar en absoluto que el dato sea real. Aunque pueda parecer sorprendente que un lince se aleje tanto de los suyos, la especie experimenta un fenómeno natural llamado «dispersión juvenil». Los ejemplares jóvenes pueden recorrer cientos de kilómetros en solitario en busca de nuevos territorios. Por lo tanto, este punto aislado tiene un gran valor analítico: podría ser un error técnico, pero también podría ser el rastro de un lince explorador buscando expandir la presencia de la especie.
 
 
 Para estudiar la relación entre la protección territorial y la presencia del quebrantahuesos, se calcula para cada zona homogénea el porcentaje de superficie cubierta por áreas protegidas. Estas zonas se han definido previamente mediante el análisis espacial de los avistamientos, por lo que se mantienen constantes durante esta parte del análisis.
