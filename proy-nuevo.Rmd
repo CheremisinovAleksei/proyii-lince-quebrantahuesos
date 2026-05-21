@@ -479,6 +479,11 @@ En conclusión, es necesario hacer una distinción clara entre ambas especies. E
 
 # ─── Proporción de observaciones por zona (sin cambios) ─────────
 
+combined <- bind_rows(
+  prepare_period_data(lynx_obj2, "Lince ibérico", target_years_lynx),
+  prepare_period_data(quebr_obj2, "Quebrantahuesos", target_years_quebr)
+)
+
 
 pct_data <- combined %>%
   group_by(species, año) %>%
