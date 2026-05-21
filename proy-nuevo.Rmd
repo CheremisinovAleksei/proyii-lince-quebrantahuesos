@@ -472,33 +472,10 @@ En el gráfico del lince, es difícil sacar conclusiones categóricas: la evoluc
 Por su parte, el mapa de calor del quebrantahuesos muestra evoluciones mucho más sincronizadas entre ambas zonas, tal y como habíamos intuido en el primer gráfico. Desde 2014 hasta 2022, la tendencia es prácticamente idéntica en cuanto a períodos de crecimiento o declive. No obstante, se aprecian algunas divergencias puntuales, como en los períodos 2014-2015 o 2022-2023, donde las dinámicas de las zonas difieren ligeramente.
 
 En conclusión, es necesario hacer una distinción clara entre ambas especies. En el caso del lince, este gráfico realmente no nos permite sacar grandes conclusiones: los volúmenes son tan bajos y erráticos que no se observa una influencia clara de las zonas protegidas sobre las dinámicas de las zonas no protegidas. Por el contrario, en el caso del quebrantahuesos, la lectura es muy distinta. La fuerte similitud en las variaciones sugiere una estrecha interconexión (una dinámica de "fuente-sumidero"). Las zonas protegidas actúan como el núcleo vital y el motor de la especie: los factores globales afectan a ambas zonas a la vez, y cuando la población prospera en las áreas protegidas, el excedente termina expandiéndose hacia los territorios no protegidos.
-```{r}
 
 
-# ─── Proporción de observaciones por zona (sin cambios) ─────────
 
 
-pct_data <- combined %>%
-  group_by(species, año) %>%
-  mutate(pct = round(total / sum(total) * 100, 1)) %>%
-  ungroup() %>%
-  filter(sum(total) > 0)
-
-
-ggplot(pct_data, aes(x = factor(año), y = pct, fill = zone)) +
-  geom_col(position = "fill", width = 0.7) +
-  geom_text(aes(label = ifelse(pct >= 8, paste0(pct, "%"), "")),
-            position = position_fill(vjust = 0.5), size = 3.2, fontface = "bold", color = "white") +
-  scale_y_continuous(labels = percent_format()) +
-  scale_fill_manual(values = c("Protégée" = "#2E7D32", "Non protégée" = "#C62828"), name = NULL) +
-  facet_wrap(~ species, ncol = 1) +
-  labs(title = "Proporción de observaciones dentro/fuera de áreas protegidas",
-       x = "Año", y = "Proporción") +
-  theme_minimal(base_size = 12) +
-  theme(legend.position = "bottom", strip.text = element_text(face = "bold", size = 13),
-        panel.grid.major.x = element_blank(),
-        axis.text.x = element_text(angle = 45, hjust = 1))
-```
 En este gráfico, comparamos la proporción de observaciones dentro y fuera de las áreas protegidas. Observamos que, en el caso del lince, entre 2008 y 2017 existe una mayoría aplastante de avistamientos en zonas protegidas, rondando casi siempre el 100% y siempre por encima del 95,8%. A partir de 2018 la situación comienza a reequilibrarse, aunque manteniendo siempre la mayoría en las áreas protegidas. Esto refuerza nuestra hipótesis anterior: los linces primero se desarrollaron y consolidaron en los espacios protegidos antes de empezar a salir gradualmente a partir de 2018. De hecho, entre 2019 y 2024, el porcentaje de linces en zonas no protegidas muestra una clara tendencia al alza.
 
 En cuanto al quebrantahuesos, la mayoría de los avistamientos también se producen en zonas protegidas. Sin embargo, a diferencia del lince, su proporción se mantiene mucho más constante a lo largo de los años. Esto tiene mucha lógica tratándose de un ave capaz de recorrer enormes distancias, para la cual los límites territoriales de las reservas son mucho más permeables.
