@@ -1519,7 +1519,7 @@ Pequeña limpieza de datos para OBJETIVO 3
 EXCLUIMOS los datos antes de 2007, porque resulta ser un error de ingresar datos.
 
 ```{r}
-quebr_sf_clusters <- quebr_sf_clusters[quebr_sf_clusters$year > 2007,]
+quebr_sf_clusters <- quebr_sf_zones[quebr_sf_zones$year > 2007,]
 library(sf)
 
 coords <- st_coordinates(quebr_sf_clusters)
