@@ -2055,7 +2055,7 @@ La base de datos ha sido cargada como Cnj.
 
 ## 4.2 Limpieza
 
-# 4.2.1 Eliminación de las columnas inservibles
+### 4.2.1 Eliminación de las columnas inservibles
 
 Como en los primeros objetivos las bases de datos de los avistamientos contienen mucha información a cerca de la taxonomía de las especies en los distintos niveles taxonómicos (clase, orden, género, especie) así como más información sobre, por ejemplo, quién ha realizado el avistamiento, que no nos servirá para nuestro análisis. 
 
@@ -2074,11 +2074,11 @@ Cnj_clean <- Cnj[, c(
 
 Creamos Cnj_clean con la que ahora trabajaremos a partir de Cnj, que contiene únicamente las columnas que nos interesan.
 
-#4.2.2 Eliminación de las filas inservibles
+###4.2.2 Eliminación de las filas inservibles
 
 Así mismo vamos a eliminar las filas que no nos interesan porque no pertenecen a nuestra zona de análisis (la península ibérica), están fuera del rango temporal del estudio, tienen valores nulos en las coordenadas y por tanto no son representables y las filas de avistamientos que, por no tener registrado el año, no pueden representarse en el tiempo.
 
-#4.2.2.1 Situación geográfica
+####4.2.2.1 Situación geográfica
 
 Hacemos una selección por código de país.
 
@@ -2088,7 +2088,7 @@ Cnj_clean <- Cnj_clean[Cnj_clean$countryCode == "ES" | Cnj_clean$countryCode == 
  
 Nos quedamos únicamente con los conejos que han sido avistados en España y Portugal
 
-#4.2.2.2 Adecuación de la base de datos al rango temporal del estudio
+####4.2.2.2 Adecuación de la base de datos al rango temporal del estudio
 
 El estudio del lince lo haremos a partir del año 2007 por tanto eliminamos las filas con fecha anterior a este año.
 
@@ -2112,7 +2112,7 @@ Vamos a eliminar tambien las filas de los avistamientos pertenecientes al 2026 p
 Cnj_clean <- Cnj_clean[Cnj_clean$year  != 2026,]
 ```
 
-#4.2.2.3 Eliminación de las filas no representables
+####4.2.2.3 Eliminación de las filas no representables
 
 Tal como decíamos es imperativo para el trabajo poder representar los avistamientos y clasficarlos por zonas, de tal manera que no podemos contar con las entradas que tienen valor nulo en las coordenadas.
 
@@ -2133,7 +2133,7 @@ Cnj_clean %>%
             nulos_long = sum(is.na(decimalLongitude)))
 ```
 
-#4.2.2.4 Eliminación de las filas no representables en el tiempo
+####4.2.2.4 Eliminación de las filas no representables en el tiempo
 
 Para graficar el número de conejos a lo largo del tiempo vamos a necesitar eliminar las filas en las que no existe año. Vemos cuantas son y las eliminamos
 
@@ -2145,9 +2145,9 @@ Cnj_clean %>% summarise(total_nas = sum(is.na(year)))
 
 Eliminadas por último estas filas la limpieza básica de la base de datos Cnj ha terminado, Cnj_clean está lista para comenzar a clasificar por zonas geográficas los avistamientos de los conejos.
 
-#4.3 Clasificación geografica
+##4.3 Clasificación geografica
 
-#4.3.1 La matriz de distancias
+###4.3.1 La matriz de distancias
 
 Tal y como hemos visto anteriormente, al contrario que el conejo que puebla prácticamente toda la península, el lince se sitúa en zonas concretas. Por tanto hacer ahora un análisis de, por ejemplo, número de conejos por año carecería de sentido si pretendemos usar la totalidad de los conejos que habitan la península.
 
@@ -2191,7 +2191,7 @@ Cnj_clean <- Cnj_clean %>%
 ```
 Después de esto la base de datos Cnj_clean se ha actualizado y contiene una nueva columna llamada 'cluster_zona'
 
-#4.3.2 Algunas comprobaciones
+###4.3.2 Algunas comprobaciones
 
 
 Comprobamos que la matriz de distancias esta bien construida
@@ -2209,7 +2209,7 @@ unique(Cnj_clean$cluster_zona)
 unique(lynx_obj1$cluster)
 ```
 
-#4.3.3 Eliminación de los conejos 'aislados' 
+###4.3.3 Eliminación de los conejos 'aislados' 
 
 Una vez clasificados los conejos por zonas eliminamos todos los conejos que tienen número de cluster 0. Estos conejos no se encuentran en ninguna de las zonas que queremos estudiar.
 
@@ -2219,7 +2219,7 @@ Cnj_clean <- Cnj_clean %>% filter(cluster_zona!= 0)
 
 Hay linces con cluster 0 porque el avistamiento se ha realizado fuera de zonas de alta densidad de población de linces. No obstante eliminamos el cluster 0 de los conejos porque no nos interesan los que están fuera de estas zonas para nuestro análisis ya que no tienen suficiente densidad.
 
-#4.3.4 Creación de los nuevos datasets con la clasificación geográfica
+###4.3.4 Creación de los nuevos datasets con la clasificación geográfica
 
 Una vez hemos asignado las zonas correspondientes a cada uno de los conejos vamos a construir unos nuevos datasets que separen a los animales por zonas (de la 1 a la 4). Empezamos con los linces.
 
@@ -2243,9 +2243,9 @@ cnj_Z4 <- Cnj_clean %>% filter(cluster_zona == 4)
 nrow(cnj_Z1) + nrow(cnj_Z2) + nrow(cnj_Z3) + nrow(cnj_Z4)
 ```
 
-##4.5 Graficado
+##4.4 Graficado
 
-#4.5.1 Conejos vs linces por año
+###4.4.1 Conejos vs linces por año
 Comenzamos a graficar, en primer lugar para hacer un análisis general, graficamos todos los avistamientos de linces y conejos a lo largo de los años en las zonas seleccionadas. Para ello empleamos la libreria ggplot2
 
 ```{r}
@@ -2286,7 +2286,7 @@ ggplot(datos_grafico, aes(x = year, y = Total, color = Especie, group = Especie)
 Aquí tenemos representados en dos gráficas el número de conejos y el número de linces por año.
 Vamos a intentar que se vea mejor.
 
-#4.5.2 Conejos vs Linces por año (gráficas superpuestas)
+###4.4.2 Conejos vs Linces por año (gráficas superpuestas)
 
 Para poder sacar conclusiones mejor vamos a representar ambas gráficas pero esta vez superpuestas la una a la otra.
 
@@ -2337,7 +2337,7 @@ Al observar la gráfica podemos intuir al final, a partir del año 2017 que exis
 
 La gráfica está bien como información pero vamos a ampliar la precisión de nuestro análisis y vamos a obtener unas gráficas que nos hablen, no de la península en general, si no de cada zona en particular.
 
-#4.5.3 Conejos vs linces por año en cada zona
+###4.4.3 Conejos vs linces por año en cada zona
 
 Usando estas mismas librerias vamos ahora a crear unas gráficas específicas de cada zona.
 
@@ -2431,7 +2431,7 @@ Por último en la zona 4, el sur-oeste de Portugal, se muestra un comportamiento
 
 Pero al fijarnos en las gráficas vemos que, las tendencias ascendentes en el conejo significan en el lince también tendencias ascendentes aunque, a veces no ocurren el mismo año.
 
-#4.6.Análisis de correlación cruzada con desfase temporal
+##4.5.Análisis de correlación cruzada con desfase temporal
 
 Como los cambios parecen no verse reflejados ese mismo año vamos a hacer un análisis de correlación cruzada pero con un desfase temporal. De esta manera podremos ver cuánto tarda en influir el cambio en la población de conejos.
 
@@ -2475,7 +2475,7 @@ La Zona 4 exhibe una tendencia intermedia con una respuesta mixta concentrada en
 
 Por último, la gráfica de la Zona 2 muestra un comportamiento plano donde ninguna barra supera el límite de significación estadística. Este desfase con correlación nula (0) en todos los escenarios temporales es la evidencia matemática definitiva de un sistema completamente desacoplado. Nos indica que la demografía del lince en esta región es totalmente independiente de los ciclos demográficos del conejo de monte, confirmando que la población del felino se sostiene gracias a la explotación de recursos alimentarios alternativos propios de su entorno geográfico.
 
-#4.7. Ratio conejo/lince
+##4.6. Ratio conejo/lince
 
 Podemos sacar el ratio Conejo/Lince por zona. Esto es interesante también para nuestro análisis.
 Lo calculamos y lo introducimos en una tabla para mostrarlo por pantalla.
@@ -2506,7 +2506,7 @@ La Zona 2 presenta la situación más interesante del análisis. Aunque su ratio
 
 Al cruzar este dato con su gráfica temporal —que reflejó una correlación nula— podría confirmarse  que una población tan masiva no podría sobrevivir de forma exclusiva con tan pocos conejos. Por tanto, este ratio bajo podría demostrar matemáticamente que los linces de la Zona 2 han diversificado su dieta explotando otros recursos de la región, rompiendo la dependencia trófica obligatoria y permitiendo que sus curvas demográficas evolucionen por libre.
 
-#4.8 Análisis de solapamiento estacional
+##4.7 Análisis de solapamiento estacional
 
 Para hacer analisis de solapamiento estacional quitamos las filas en las que no existe dato de mes 
 ```{r}
@@ -2631,7 +2631,7 @@ Sobre las graficas: mientras que en la Zona 1 las líneas de ambas especies disc
 
 
 
-#4.9. Mapa de solapamiento
+##4.8. Mapa de solapamiento
 
 Para concluir esta parte vamos a hacer un mapa de calor por densidad de kernel a ver si las poblaciones de linces se agrupan cerca de las poblaciones de conejos, a ver si encontramos algún dato interesante.
 
@@ -2703,3 +2703,145 @@ ggplot() +
 Con el mapa pretendíamos intentar visualizar si las poblaciones de linces parecían ser avistadas alrededor de las poblaciones de conejos, o si estaban alejadas. Lamentablemente utilizando esta herramienta no podemos visualizar ningún patrón útil, no obstante queda aquí este mapa en el que se visualizan en azul los avistamientos de conejos y en rojo los del lince como curiosidad.
 
 
+# ===============================================
+# OBJETIVO 5: Análisis de correlación entre variables
+# ===============================================
+Con el objetivo de unificar el objetivo del análisis de las variables meteorológicas y las variables biológicas vamos a colocar algunas de las variables numéricas en un mismo dataset y vamos a analizar que variable tiene mayor influencia en la presencia del lince ibérico en la península.
+
+##5.1 Cálculo de los ratios conejo/lince por mes/año y zona
+
+Igual que antes hemos calculado el ratio conejos/lince lo calculamos pero para cada mes de cada año y en cada zona para posteriormente añadirlo a la base de datos que contiene las variables meteorológicas.
+
+```{r}
+library(dplyr)
+library(tidyr)
+
+# ============================================================
+# 1. CONTEO ESTACIONAL DE LINCES (Usando números enteros)
+# ============================================================
+conteo_lynx_estacional <- bind_rows(
+  lynx_Z1_mes %>% mutate(cluster = 1),
+  lynx_Z2_mes %>% mutate(cluster = 2),
+  lynx_Z3_mes %>% mutate(cluster = 3),
+  lynx_Z4_mes %>% mutate(cluster = 4)
+) %>%
+  mutate(season = case_when(
+    month %in% c(12, 1, 2)  ~ "Invierno",
+    month %in% c(3, 4, 5)   ~ "Primavera",
+    month %in% c(6, 7, 8)   ~ "Verano",
+    month %in% c(9, 10, 11) ~ "Otoño"
+  )) %>%
+  group_by(year, season, cluster) %>%
+  summarise(Linces_Estacion = n(), .groups = 'drop')
+
+# ============================================================
+# 2. CONTEO ESTACIONAL DE CONEJOS (Usando números enteros)
+# ============================================================
+conteo_cnj_estacional <- bind_rows(
+  cnj_Z1_mes %>% mutate(cluster = 1),
+  cnj_Z2_mes %>% mutate(cluster = 2),
+  cnj_Z3_mes %>% mutate(cluster = 3),
+  cnj_Z4_mes %>% mutate(cluster = 4)
+) %>%
+  mutate(season = case_when(
+    month %in% c(12, 1, 2)  ~ "Invierno",
+    month %in% c(3, 4, 5)   ~ "Primavera",
+    month %in% c(6, 7, 8)   ~ "Verano",
+    month %in% c(9, 10, 11) ~ "Otoño"
+  )) %>%
+  group_by(year, season, cluster) %>%
+  summarise(Conejos_Estacion = n(), .groups = 'drop')
+
+# ============================================================
+# 3. UNIR CONTEOS Y CALCULAR RATIO ESTACIONAL
+# ============================================================
+ratios_estacionales <- full_join(conteo_cnj_estacional, conteo_lynx_estacional, by = c("year", "season", "cluster")) %>%
+  mutate(
+    Conejos_Estacion = replace_na(Conejos_Estacion, 0),
+    Linces_Estacion = replace_na(Linces_Estacion, 0),
+    ratio_conejolince_season = ifelse(Linces_Estacion > 0, Conejos_Estacion / Linces_Estacion, 0)
+  )
+
+# ============================================================
+# 4. CRUCE FINAL CON LA BASE DE DATOS LYNX_MEDIA_ESTACIONAL
+# ============================================================
+Obj_5 <- lynx_media_estacional %>%
+  left_join(ratios_estacionales %>% select(year, season, cluster, ratio_conejolince_season), 
+            by = c("year", "season", "cluster"))
+```
+
+Al cruzar los datos nos han salido varios NAs porque no hay datos de alguno de los dos. Para intentar hacer una correlación vamos a borrar las filas de NAs.
+
+```{r}
+Obj_5 <- Obj_5 %>%
+  filter(!is.na(ratio_conejolince_season))
+```
+
+###5.1.2 Adición del conteo total de conejos
+
+Añadimos también como variable el conteo total de linces. De esta manera no solo tenemos información sobre la relación entre conjeos/linces si no del número total de comida disponible.
+
+```{r}
+
+Obj_5 <- lynx_media_estacional %>%
+  left_join(ratios_estacionales %>% select(year, season, cluster, ratio_conejolince_season, Conejos_Estacion), 
+            by = c("year", "season", "cluster")) %>%
+  filter(!is.na(ratio_conejolince_season))
+```
+
+##5.2 Regresión lineal
+
+###5.2.1 Regresión lineal global
+
+Vamos a aplicar un modelo de regresión lineal múltiple con el objetivo de identificar qué variables ambientales y bióticas poseen una influencia real en la abundancia de la comunidad y cuáles permiten predecir su comportamiento con mayor certeza. A diferencia de un análisis de correlación simple (que solo mide la relación estadística entre dos elementos de forma aislada), la regresión lineal múltiple introduce todos los predictores potenciales de manera simultánea en una única ecuación matemática. Esto nos permite aislar el "ruido" ambiental y responder a una pregunta biológica fundamental: si tuviéramos que anticipar o modelizar los cambios en las poblaciones de la Península Ibérica, ¿en qué variables deberíamos fijar nuestra atención debido a su alto impacto, y qué porcentaje de certeza global nos ofrece el conjunto del escenario analizado?
+
+```{r}
+library(dplyr)
+
+# 1. Ajustamos el modelo excluyendo únicamente 'year' y 'season'
+modelo_lince <- lm(Conejos_Estacion ~ ., data = Obj_5 %>% select(-year, -season))
+
+# 2. Mostramos el resumen con los resultados de influencia y predicción
+summary(modelo_lince)
+```
+
+El ajuste del modelo de regresión lineal múltiple sobre el histórico estacional ofrece una capacidad predictiva notable, logrando explicar el 60.9% de la variabilidad demográfica registrada (R^2 = 0.609, p < 2.2e-16). Al evaluar el peso específico de los predictores, el análisis revela que la variable con mayor poder explicativo es el ratio estacional entre conejo y lince (p < 2e-16), seguida inmediatamente por el factor geográfico del cluster (p = 1.67e-05). 
+
+Estos resultados nos permiten teorizar que las dinámicas de población no responden a un patrón azaroso ni puramente ambiental, sino que están fuertemente dirigidas por la estructura de la comunidad biótica local y la compartimentación del territorio.
+
+Asimismo, dentro del bloque climatológico, las temperaturas máximas y medias emergieron como predictores significativos, permitiéndonos suponer que los umbrales térmicos ejercen una influencia limitante o catalizadora en la abundancia estacional, desplazando a un segundo plano el impacto inmediato de las precipitaciones.
+
+###5.2.2 Regresión lineal por zonas
+
+La aplicación de un modelo de regresión lineal múltiple global ofrece una tendencia promediada que puede enmascarar dinámicas ecológicas locales contrapuestas. Por este motivo, se ha optado por segmentar el análisis ejecutando una regresión lineal múltiple independiente para cada uno de los cuatro clusters geográficos identificados. El objetivo de esta estrategia es aislar las singularidades de cada territorio, permitiéndonos verificar si la abundancia biológica responde a los mismos factores predictivos en todas las regiones o si, por el contrario, cada subpoblación está supeditada a un equilibrio de fuerzas exclusivo (ya sean interacciones bióticas como el ratio o limitaciones abióticas como el termómetro).
+
+```{r}
+library(dplyr)
+
+# Ejecutamos el modelo múltiple completo para cada cluster por separado
+modelo_Z1 <- lm(Conejos_Estacion ~ ., data = Obj_5 %>% filter(cluster == 1) %>% select(-year, -season, -cluster))
+modelo_Z2 <- lm(Conejos_Estacion ~ ., data = Obj_5 %>% filter(cluster == 2) %>% select(-year, -season, -cluster))
+modelo_Z3 <- lm(Conejos_Estacion ~ ., data = Obj_5 %>% filter(cluster == 3) %>% select(-year, -season, -cluster))
+modelo_Z4 <- lm(Conejos_Estacion ~ ., data = Obj_5 %>% filter(cluster == 4) %>% select(-year, -season, -cluster))
+
+# Pedimos los resúmenes para ver las variables ganadoras en cada zona
+summary(modelo_Z1)
+summary(modelo_Z2)
+summary(modelo_Z3)
+summary(modelo_Z4)
+```
+ Cluster 1 (Población Altamente Sincronizada). Poder de predicción: Explicación del 51.66% de la variabilidad (R^2 = 0.5166).Variable dominante: El ratio estacional (ratio_conejolince_season) es el único predictor significativo (p = 0.000156).
+
+Teorización: En esta región, el bloque climatológico y el paso de los años parecen no ejercer ninguna influencia directa. Podríamos suponer que nos encontramos ante un sistema biológico puro y estrictamente dirigido por la densidad-dependencia; el éxito y la abundancia de la fauna parecen depender de manera exclusiva del equilibrio y reparto numérico entre el depredador y su presa.
+
+Cluster 2 (Doñana - Máxima Dependencia Trófica). Poder de predicción: Explicación del 69.74% de la variabilidad (R^2 = 0.6974).Variable dominante: Nuevamente, el ratio estacional se corona como el rey absoluto del modelo (p = 4.19e-06).
+
+Teorización: El alto valor del R^2 en esta zona nos invita a plantear la hipótesis de un escenario de acoplamiento crítico. Al ignorar por completo las fluctuaciones térmicas o las lluvias, el modelo sugiere que la supervivencia de la comunidad está fuertemente atada a la estructura de reparto biótico, lo que podría suponer una baja resiliencia si dicho ratio se desestabiliza.
+
+Cluster 3 (Sistema Continental con Sensibilidad Térmica)Poder de predicción: Explicación sobresaliente del 86.24% de la variabilidad (R^2 = 0.8624).Variables dominantes: El ratio estacional sigue siendo crucial  pero aquí el factor temporal del año y todo el bloque térmico entran tienen mucha fuerza.
+
+Teorización: Este modelo es el más completo y predictivo del estudio. Al activarse las alarmas de los termómetros, podríamos teorizar que las poblaciones del interior continental se ven profundamente afectadas por el estrés térmico extremo (característico del clima mediterráneo de interior); los umbrales de frío y calor actúan aquí como un cuello de botella biológico que limita o impulsa la abundancia más allá de la mera presión del depredador. Además, la significación de la variable year nos permite suponer una tendencia de crecimiento sostenida en el tiempo.
+
+Cluster 4 (Sistema Altamente Estacional y Sensible)Poder de predicción: Explicación del 64.91% de la variabilidad (R^2 = 0.6491).Variables dominantes: A diferencia de los otros tres clusters, aquí el ratio pierde el protagonismo directo p = 0.062, no significativo y el control lo toman la tendencia anual , las estaciones de primavera y verano  y las temperaturas medias y mínimas.
+
+Teorización: Este giro nos permite suponer que en el Cluster 4 nos enfrentamos a un ecosistema dirigido por el clima y la estacionalidad pura, donde la competencia por la presa pasa a un segundo plano. La fuerte influencia negativa de la primavera y el verano en los coeficientes nos invitaría a plantear la hipótesis de que la sequía o el agostamiento estival en esta región actúan como el principal motor de cambio y desgaste para las especies estudiadas.
