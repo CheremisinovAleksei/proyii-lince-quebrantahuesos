@@ -474,7 +474,33 @@ Por su parte, el mapa de calor del quebrantahuesos muestra evoluciones mucho má
 En conclusión, es necesario hacer una distinción clara entre ambas especies. En el caso del lince, este gráfico realmente no nos permite sacar grandes conclusiones: los volúmenes son tan bajos y erráticos que no se observa una influencia clara de las zonas protegidas sobre las dinámicas de las zonas no protegidas. Por el contrario, en el caso del quebrantahuesos, la lectura es muy distinta. La fuerte similitud en las variaciones sugiere una estrecha interconexión (una dinámica de "fuente-sumidero"). Las zonas protegidas actúan como el núcleo vital y el motor de la especie: los factores globales afectan a ambas zonas a la vez, y cuando la población prospera en las áreas protegidas, el excedente termina expandiéndose hacia los territorios no protegidos.
 
 
+```{r}
 
+
+# ─── Proporción de observaciones por zona (sin cambios) ─────────
+
+
+pct_data <- combined %>%
+  group_by(species, año) %>%
+  mutate(pct = round(total / sum(total) * 100, 1)) %>%
+  ungroup() %>%
+  filter(sum(total) > 0)
+
+
+ggplot(pct_data, aes(x = factor(año), y = pct, fill = zone)) +
+  geom_col(position = "fill", width = 0.7) +
+  geom_text(aes(label = ifelse(pct >= 8, paste0(pct, "%"), "")),
+            position = position_fill(vjust = 0.5), size = 3.2, fontface = "bold", color = "white") +
+  scale_y_continuous(labels = percent_format()) +
+  scale_fill_manual(values = c("Protégée" = "#2E7D32", "Non protégée" = "#C62828"), name = NULL) +
+  facet_wrap(~ species, ncol = 1) +
+  labs(title = "Proporción de observaciones dentro/fuera de áreas protegidas",
+       x = "Año", y = "Proporción") +
+  theme_minimal(base_size = 12) +
+  theme(legend.position = "bottom", strip.text = element_text(face = "bold", size = 13),
+        panel.grid.major.x = element_blank(),
+        axis.text.x = element_text(angle = 45, hjust = 1))
+```
 
 En este gráfico, comparamos la proporción de observaciones dentro y fuera de las áreas protegidas. Observamos que, en el caso del lince, entre 2008 y 2017 existe una mayoría aplastante de avistamientos en zonas protegidas, rondando casi siempre el 100% y siempre por encima del 95,8%. A partir de 2018 la situación comienza a reequilibrarse, aunque manteniendo siempre la mayoría en las áreas protegidas. Esto refuerza nuestra hipótesis anterior: los linces primero se desarrollaron y consolidaron en los espacios protegidos antes de empezar a salir gradualmente a partir de 2018. De hecho, entre 2019 y 2024, el porcentaje de linces en zonas no protegidas muestra una clara tendencia al alza.
 
@@ -1123,94 +1149,6 @@ Estos resultados sugieren que otros factores, como las condiciones climáticas, 
 
 La protección territorial parece ser un factor relevante para contextualizar la distribución de la especie, pero no actúa como único factor explicativo.
 
-
-
-
-A continuación, se realiza el mismo análisis para el lince ibérico, calculando el porcentaje de superficie protegida dentro de cada zona homogénea.
-
-```{r}
-# LYNX - porcentaje de superficie protegida por zona
-
-lynx_zone_area <- lynx_polygons %>%
-  st_make_valid() %>%
-  st_transform(st_crs(protected_union)) %>%
-  mutate(zone_area_km2 = as.numeric(st_area(.)) / 1e6)
-
-lynx_intersection <- st_intersection(lynx_zone_area, protected_union)
-
-lynx_zone_stats <- lynx_zone_area %>%
-  left_join(
-    lynx_intersection %>%
-      mutate(protected_area_km2 = as.numeric(st_area(.)) / 1e6) %>%
-      st_drop_geometry() %>%
-      select(cluster, protected_area_km2),
-    by = "cluster"
-  ) %>%
-  mutate(
-    protected_area_km2 = coalesce(protected_area_km2, 0),
-    pct_protected_area = round(protected_area_km2 / zone_area_km2 * 100, 1),
-    pct_unprotected_area = 100 - pct_protected_area
-  ) %>%
-  st_drop_geometry() %>%
-  select(cluster, zone_area_km2, protected_area_km2, pct_protected_area, pct_unprotected_area) %>%
-  arrange(desc(zone_area_km2))
-
-knitr::kable(
-  lynx_zone_stats,
-  col.names = c("Zone", "Total area (km²)", "Protected area (km²)",
-                "% Protected", "% Unprotected"),
-  caption = "Percentage of zone area covered by protected areas - Iberian lynx"
-)
-```
-
-En el caso del lince ibérico, las zonas presentan porcentajes de protección bastante diferentes. Dos zonas tienen una proporción protegida relativamente alta, mientras que otras presentan valores bajos o nulos.
-
-```{r}
-lynx_counts <- lynx_obj1 %>%
-  filter(!is.na(cluster)) %>%
-  group_by(cluster) %>%
-  summarise(n_obs = n(), .groups = "drop")
-
-lynx_zone_stats <- lynx_zone_stats %>%
-  left_join(lynx_counts, by = "cluster")
-
-cor.test(
-  lynx_zone_stats$pct_protected_area,
-  lynx_zone_stats$n_obs,
-  method = "pearson"
-)
-
-model_lynx <- lm(
-  n_obs ~ pct_protected_area,
-  data = lynx_zone_stats
-)
-
-summary(model_lynx)
-```
-La correlación obtenida es positiva y elevada, lo que sugiere que las zonas con mayor porcentaje de superficie protegida tienden a concentrar más observaciones de lince ibérico. Sin embargo, el valor p es superior a 0.05, por lo que esta relación no puede considerarse estadísticamente significativa.
-
-El modelo de regresión lineal muestra una tendencia positiva similar, pero tampoco alcanza significación estadística. Esto puede deberse al número reducido de zonas analizadas.
-
-```{r}
-ggplot(lynx_zone_stats,
-       aes(x = pct_protected_area, y = n_obs)) +
-  geom_point(size = 3, color = "#2E7D32") +
-  geom_smooth(method = "lm", se = TRUE, color = "black") +
-  geom_text(aes(label = cluster), vjust = -0.8, size = 3) +
-  labs(
-    title = "Relación entre protección y observaciones del lince ibérico",
-    x = "% de zona protegida",
-    y = "Número de observaciones"
-  ) +
-  theme_minimal()
-```
-El gráfico muestra visualmente esta tendencia positiva: las zonas con mayor porcentaje de protección tienden a presentar más observaciones. No obstante, debido al bajo número de zonas, esta relación debe interpretarse con cautela.
-
-
-
-En conjunto, los resultados muestran diferencias entre ambas especies. Para el lince ibérico se observa una tendencia positiva entre el porcentaje de área protegida y el número de observaciones, aunque no significativa estadísticamente. En cambio, para el quebrantahuesos no se observa una relación clara entre ambas variables.
-
-Por tanto, las áreas protegidas parecen estar más relacionadas con la distribución del lince ibérico que con la del quebrantahuesos, aunque los resultados deben interpretarse con cautela y complementarse con otros factores, como el hábitat, el clima o la disponibilidad de alimento.
 
 
 # ======================================================
