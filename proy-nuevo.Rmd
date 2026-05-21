@@ -2056,16 +2056,32 @@ quebr_plot %>%
 
 
 
-# ======================================================
+# ===============================================
 # OBJETIVO 4: Estudio de las variables biológicas
+# ===============================================
 
-## 1.Lectura
-Note that the `echo = FALSE` parameter was added to the code chunk to prevent printing of the R code that generated the plot.
+Para analizar las variables biológicas que intervienen en la presencia del lince ibérico en la península vamos a prestar atención a su cadéna trófica. Lamentablemente la del quebrantehuesos nos es imposible analizarla por tratarse de un animal carroñero y no entrar en la dinámica cazador-presa.
+
+El lince ibérico es uno de los depredadores que en biología y ecología puede considerarse como 'especialista' por basar su dieta en su gran mayoría en una sola especie, en este caso: el conejo común o Oryctolagus Cuniculus. En condiciones normales su dieta se basa en un 80% - 90 % en esta especie.
+
+Cabe pensar, por tanto, que quizá su presencia pueda ser uno de los factores a los que esté ligado el crecimiento o decrecimiento de las poblaciones de linces.
+
+## 4.1 Lectura
+
+La base de datos de avistamientos de conejos ha sido descargada de GBIF. La cargamos para comenzar con la limpieza.
 ```{r}
 Cnj <- read.csv("cnj_cmn.csv", sep="\t", quote = "")
 
 ```
-## 2.Limpieza
+
+La base de datos ha sido cargada como Cnj.
+
+## 4.2 Limpieza
+
+# 4.2.1 Eliminación de las columnas inservibles
+
+Como en los primeros objetivos las bases de datos de los avistamientos contienen mucha información a cerca de la taxonomía de las especies en los distintos niveles taxonómicos (clase, orden, género, especie) así como más información sobre, por ejemplo, quién ha realizado el avistamiento, que no nos servirá para nuestro análisis. 
+
 ````{r}
 Cnj_clean <- Cnj[, c( 
   "decimalLatitude",
@@ -2079,36 +2095,60 @@ Cnj_clean <- Cnj[, c(
   "locality")]
 ````
 
-Nos quedamos con los que son de España o Portugal
+Creamos Cnj_clean con la que ahora trabajaremos a partir de Cnj, que contiene únicamente las columnas que nos interesan.
+
+#4.2.2 Eliminación de las filas inservibles
+
+Así mismo vamos a eliminar las filas que no nos interesan porque no pertenecen a nuestra zona de análisis (la península ibérica), están fuera del rango temporal del estudio, tienen valores nulos en las coordenadas y por tanto no son representables y las filas de avistamientos que, por no tener registrado el año, no pueden representarse en el tiempo.
+
+#4.2.2.1 Situación geográfica
+
+Hacemos una selección por código de país.
+
 ````{r}
 Cnj_clean <- Cnj_clean[Cnj_clean$countryCode == "ES" | Cnj_clean$countryCode == "PT", ]
 ````
+ 
+Nos quedamos únicamente con los conejos que han sido avistados en España y Portugal
+
+#4.2.2.2 Adecuación de la base de datos al rango temporal del estudio
 
 El estudio del lince lo haremos a partir del año 2007 por tanto eliminamos las filas con fecha anterior a este año.
+
 ```{r}
 Cnj_clean <- Cnj_clean[Cnj_clean$year > "2007",]
 ```
 
-Si contamos la cantidad de avistamientos del año 2026 y la comparamos con el 2025 veremos que son muy pocos. Esto tiene sentido porque no ha finalizado ni siquiera la mitad del año:
+Nos quedamos con los avistamientos con año superior al 2007.
+
+Por otra parte, si contamos la cantidad de avistamientos del año 2026 y la comparamos con el 2025 veremos que no tiene sentido incluir el 2026 en el análisis. Falta mucho para que el año finalice y los datos de avistamientos pueden no haber sido añadidos.
+
 ```{r}
 Cnj_clean %>%
   summarise(avistamientos_25 = sum(year == 2025))
 Cnj_clean %>%
   summarise(avistamientos_26 = sum(year == 2026))
 ```
-Vamos a eliminar tambien las filas de los avistamientos pertenecientes al 2026 para que no nos ensucien los datos.
+Vamos a eliminar tambien las filas de los avistamientos pertenecientes al 2026 para que no nos ensucien los análisis.
 
 ```{r}
 Cnj_clean <- Cnj_clean[Cnj_clean$year  != 2026,]
 ```
 
-Evaluámos si hay NAs en las coordenadas
+#4.2.2.3 Eliminación de las filas no representables
+
+Tal como decíamos es imperativo para el trabajo poder representar los avistamientos y clasficarlos por zonas, de tal manera que no podemos contar con las entradas que tienen valor nulo en las coordenadas.
+
+Contamos cuantas filas no tienen valor para la latitud y la longitud.
+
 ```{r}
 Cnj_clean %>%
   summarise(nulos_lat = sum(is.na(decimalLatitude)),
             nulos_long = sum(is.na(decimalLongitude)))
 ```
-Podemos suponer que las columnas donde falta la longitud son las mismas columnas donde falta la latitud. Limpiamos las columnas no representables para poder mapear los avistamientos. Creamos una nueva base de datos sin estos valores faltantes.
+
+Podemos suponer que las columnas donde falta la longitud son las mismas columnas donde falta la latitud. Limpiamos las columnas no representables para poder clasificar y  mapear los avistamientos. Actualizamos la base de datos para que no contenga estos avistamientos.
+
 ```{r}
 Cnj_clean <- Cnj_clean[!is.na(Cnj_clean$decimalLatitude) & !is.na(Cnj_clean$decimalLongitude),]
 Cnj_clean %>%
@@ -2116,13 +2156,34 @@ Cnj_clean %>%
             nulos_long = sum(is.na(decimalLongitude)))
 ```
 
-Para graficar el número de conejos por año vamos a necesitar eliminar las filas en las que no existe año.
+#4.2.2.4 Eliminación de las filas no representables en el tiempo
+
+Para graficar el número de conejos a lo largo del tiempo vamos a necesitar eliminar las filas en las que no existe año. Vemos cuantas son y las eliminamos
+
 ```{r}
 Cnj_clean %>% summarise(total_nas = sum(is.na(year)))
 Cnj_clean <- Cnj_clean[!is.na(Cnj_clean$year),]
 Cnj_clean %>% summarise(total_nas = sum(is.na(year)))
 ```
-## 3.Clasificación geografica
+
+Eliminadas por último estas filas la limpieza básica de la base de datos Cnj ha terminado, Cnj_clean está lista para comenzar a clasificar por zonas geográficas los avistamientos de los conejos.
+
+#4.3 Clasificación geografica
+
+#4.3.1 La matriz de distancias
+
+Tal y como hemos visto anteriormente, al contrario que el conejo que puebla prácticamente toda la península, el lince se sitúa en zonas concretas. Por tanto hacer ahora un análisis de, por ejemplo, número de conejos por año carecería de sentido si pretendemos usar la totalidad de los conejos que habitan la península.
+
+Debemos por tanto quedarnos únicamente con los conejos que pertenecen a las zonas en las que hemos clasificado las distintas poblaciones de linces ibéricos.
+
+El problema es que la división en zonas geográficas se ha hecho a partir de un análisis de densidad, por tanto, de emplearse ahora la misma práctica para procurar obtener las poblaciones de conejos, obtendríamos un resultado que, con total seguridad, nada tendría que ver con el correcto. El método debe ser, indudablemente, distinto.
+
+En primer lugar creamos coor_conejos que no es más que una base de datos auxiliar que contiene únicamente las coordenadas de los avistamientos.
+
+Construimos entonces la matriz de distancias 'dist_matrix' que tiene como filas los conejos y como columnas todos y cada uno de los linces (también seleccionadas únicamente sus coordenadas)
+
+Para cada conejo se calcula cual es el lince más cercano y se le asigna la misma zona que a este. Se desechan todos los conejos que están demasiado lejos de cualquiera de los linces empleando el parámetro eps_limite (épsilon límite). Esto es el radio de vecindad y tiene este valor porque, al estar las coordenadas en grados geográficos, sabiendo que un grado equivale a unos 111 km, establecemos un área circular de unos 38.8 km aproximádamente al rededor del lince para buscar vecinos.
+
 ```{r}
 library(dplyr)
 library(flexclust) # Nos ayudará a calcular las distancias rápidamente
@@ -2151,19 +2212,18 @@ Cnj_clean <- Cnj_clean %>%
     cluster_zona = ifelse(distancia_mas_cercana <= eps_limite, cluster_zona, 0)
   )
 ```
+Después de esto la base de datos Cnj_clean se ha actualizado y contiene una nueva columna llamada 'cluster_zona'
+
+#4.3.2 Algunas comprobaciones
+
 
 Comprobamos que la matriz de distancias esta bien construida
 ```{r}
 ncol(dist_matrix)
 nrow(dist_matrix)
 ```
+Tiene el mismo número de columnas que linces y el mismo número de filas que conejos. Podemos estar tranquilos
 
-
-
-Una vez clasificados los conejos por zonas eliminamos todos los conejos que tienen número de cluster 0. Estos conejos no se encuentran en ninguna de las zonas que queremos estudiar.
-```{r}
-Cnj_clean <- Cnj_clean %>% filter(cluster_zona!= 0)
-```
 ¿Cuantas zonas distintas hay ?
 ```{r}
 length(unique(Cnj_clean$cluster_zona))
@@ -2171,9 +2231,21 @@ length(unique(lynx_obj1$cluster))
 unique(Cnj_clean$cluster_zona)
 unique(lynx_obj1$cluster)
 ```
-Hay linces con cluster 0 porque el avistamiento se ha realizado fuera de zonas de alta densidad de población de linces. No obstante eliminamos el cluster 0 de los conejos porque no nos interesan los que están fuera de estas zonas para nuestro análisis ya que introducirian mucho ruido.
 
-Una vez hemos asignado las zonas correspondientes a cada uno de los conejos vamos a construir unos nuevos datasets que separen a los animales por zonas -de la 1 a la 4-. Empezamos con los linces:
+#4.3.3 Eliminación de los conejos 'aislados' 
+
+Una vez clasificados los conejos por zonas eliminamos todos los conejos que tienen número de cluster 0. Estos conejos no se encuentran en ninguna de las zonas que queremos estudiar.
+
+```{r}
+Cnj_clean <- Cnj_clean %>% filter(cluster_zona!= 0)
+```
+
+Hay linces con cluster 0 porque el avistamiento se ha realizado fuera de zonas de alta densidad de población de linces. No obstante eliminamos el cluster 0 de los conejos porque no nos interesan los que están fuera de estas zonas para nuestro análisis ya que no tienen suficiente densidad.
+
+#4.3.4 Creación de los nuevos datasets con la clasificación geográfica
+
+Una vez hemos asignado las zonas correspondientes a cada uno de los conejos vamos a construir unos nuevos datasets que separen a los animales por zonas (de la 1 a la 4). Empezamos con los linces.
+
 ```{r}
 lynx_Z1 <- lynx_obj1 %>% filter(cluster == 1)
 lynx_Z2 <- lynx_obj1 %>% filter(cluster == 2)
@@ -2183,7 +2255,9 @@ lynx_Z4 <- lynx_obj1 %>% filter(cluster == 4)
 #Creamos las de los linces y comprobamos que no se han perdido datos por el camino
 nrow(lynx_Z1) + nrow(lynx_Z2) + nrow(lynx_Z3) + nrow(lynx_Z4)
 ```
-Continuamos con los conejos:
+
+Continuamos con los conejos
+
 ```{r}
 cnj_Z1 <- Cnj_clean %>% filter(cluster_zona == 1)
 cnj_Z2 <- Cnj_clean %>% filter(cluster_zona == 2)
@@ -2192,38 +2266,35 @@ cnj_Z4 <- Cnj_clean %>% filter(cluster_zona == 4)
 nrow(cnj_Z1) + nrow(cnj_Z2) + nrow(cnj_Z3) + nrow(cnj_Z4)
 ```
 
-##4.Graficado
+##4.5 Graficado
 
-Comenzamos a graficar, en primer lugar para hacer un análisis general, graficamos todos los avistamientos de linces y conejos a lo largo de los años en las zonas seleccionadas
+#4.5.1 Conejos vs linces por año
+Comenzamos a graficar, en primer lugar para hacer un análisis general, graficamos todos los avistamientos de linces y conejos a lo largo de los años en las zonas seleccionadas. Para ello empleamos la libreria ggplot2
+
 ```{r}
-library(dplyr)
-library(ggplot2)
 
-# NOTA: Asumo que tu columna de año se llama 'year'. 
-# Si se llama 'anyo', 'fecha' o de otra forma, cambia 'year' por tu columna.
 
-# 1. Contar linces por año
 lynx_temporal <- lynx_obj1 %>%
   group_by(year) %>% 
   summarise(Total = n()) %>%
   mutate(Especie = "Lince")
 
-# 2. Contar conejos por año
+
 cnj_temporal <- Cnj_clean %>%
   group_by(year) %>% 
   summarise(Total = n()) %>%
   mutate(Especie = "Conejo")
 
-# 3. Unir ambas tablas en una sola para graficar
+
 datos_grafico <- bind_rows(lynx_temporal, cnj_temporal)
 
-# 4. Crear la gráfica de líneas evolución temporal
+
 ggplot(datos_grafico, aes(x = year, y = Total, color = Especie, group = Especie)) +
-  geom_line(linewidth = 1.2) +                  # Dibuja la línea de evolución
-  geom_point(size = 2.5) +                     # Añade puntos en cada año para marcar el dato
-  facet_wrap(~Especie, scales = "free_y") +    # Separa en dos paneles con escalas independientes
+  geom_line(linewidth = 1.2) +                
+  geom_point(size = 2.5) +                     
+  facet_wrap(~Especie, scales = "free_y") +    
   labs(
-    title = "Evolución de los avistamientos en España",
+    title = "Conejos y linces por año",
     subtitle = "Comparativa histórica de Linces y Conejos",
     x = "Año",
     y = "Número total de avistamientos registrados"
@@ -2235,6 +2306,12 @@ ggplot(datos_grafico, aes(x = year, y = Total, color = Especie, group = Especie)
     strip.text = element_text(face = "bold", size = 12) # Estilo para los títulos de cada panel
   )
 ```
+Aquí tenemos representados en dos gráficas el número de conejos y el número de linces por año.
+Vamos a intentar que se vea mejor.
+
+#4.5.2 Conejos vs Linces por año (gráficas superpuestas)
+
+Para poder sacar conclusiones mejor vamos a representar ambas gráficas pero esta vez superpuestas la una a la otra.
 
 ```{r}
 library(tidyr)
@@ -2279,6 +2356,14 @@ ggplot(datos_ancho, aes(x = year)) +
   )
 
 ```
+Al observar la gráfica podemos intuir al final, a partir del año 2017 que existe cierta relación. No obstante en los años previos podríamos decir que no existe prácticamente ninguna. Aún así no debemos olvidarnos que esta gráfica agrupa el número total de conejos y de linces y, por tanto, se encuentra lejos del rango de realidad que queremos alcanzar a representar. 
+
+La gráfica está bien como información pero vamos a ampliar la precisión de nuestro análisis y vamos a obtener unas gráficas que nos hablen, no de la península en general, si no de cada zona en particular.
+
+#4.5.3 Conejos vs linces por año en cada zona
+
+Usando estas mismas librerias vamos ahora a crear unas gráficas específicas de cada zona.
+
 ```{r}
 library(dplyr)
 library(tidyr)
@@ -2357,27 +2442,22 @@ ggplot(datos_zonas_ancho, aes(x = year)) +
     legend.position = "bottom"
   )
 ```
-##5. Ratio conejo/lince
-Podemos sacar el ratio Conejo/Lince por zona
-```{r}
-# Calculamos el total de conejos y linces por zona y sacamos el ratio
-tabla_ratios <- datos_zonas_ancho %>%
-  group_by(Zona) %>%
-  summarise(
-    Total_Conejos = sum(Conejo),
-    Total_Linces = sum(Lince)
-  ) %>%
-  mutate(
-    Ratio_Conejo_Lince = Total_Conejos / Total_Linces
-  )
+Al ampliar la precisión obtenemos unos datos muy curiosos. Nada tiene que ver el análisis general con el análisis particular.
 
-# Mostramos el resultado en la consola
-print(tabla_ratios)
-```
+Podemos ver que en la zona uno, Sierra Morena, la correlación es extremádamente fuerte, podemos teorizar entonces que en esta zona en efecto la presencia del conejo común condicionaría enormemente la presencia del lince ibérico.
 
-##6.Análisis de correlación cruzada con desfase temporal
+En la zona dos, el parque de Doñana, por el contrario, parece haber mucha menos correlación, por alguna razón en esta zona el lince no parece depender tanto de la presencia del conejo.
 
-Vemos la correlación de los avistamientos de conejos y linces pero con desfase temporal ya que los cambios en las poblaciones de conejos no tienen porqué verse reflejados en cambios poblacionales ese mismo año.
+En la zona 3, los montes de Toledo, llama la atención que, el número de conejos en los últimos años se ha disparado y según podemos observar ese aumento enorme de la cantidad de conejos parece verse reflejado también en un crecimiento del lince.
+
+Por último en la zona 4, el sur-oeste de Portugal, se muestra un comportamiento intermedio entre la Zona 1 y la Zona 3, con picos solapados pero colas que se alargan en el tiempo.
+
+Pero al fijarnos en las gráficas vemos que, las tendencias ascendentes en el conejo significan en el lince también tendencias ascendentes aunque, a veces no ocurren el mismo año.
+
+#4.6.Análisis de correlación cruzada con desfase temporal
+
+Como los cambios parecen no verse reflejados ese mismo año vamos a hacer un análisis de correlación cruzada pero con un desfase temporal. De esta manera podremos ver cuánto tarda en influir el cambio en la población de conejos.
+
 ```{r}
 # Configuramos la pantalla para ver los 4 gráficos de correlación juntos (2 filas, 2 columnas)
 par(mfrow = c(2, 2))
@@ -2405,7 +2485,51 @@ ccf(z4_datos$Conejo, z4_datos$Lince, main = "Correlación Cruzada: Zona 4", lag.
 # Restauramos la configuración de pantalla de R por defecto
 par(mfrow = c(1, 1))
 ```
-Quiza estaria bien hacer gráficas pero sumando años, es decir sumandoles a todos los linces un año para que asi podamos ver solapadas una población con otra
+
+Esta gráfica muestra barras verticales que representan la fuerza de la relación en cada año de desfase; si una barra supera el umbral de las líneas discontinuas azules, significa que la relación es estadísticamente significativa y que los cambios en la población de conejos predicen matemáticamente el comportamiento futuro de los linces.
+
+Los resultados de la correlación cruzada confirman de forma rotunda la existencia de tres dinámicas ecológicas regionales. 
+
+En la Zona 1, las barras rompen el umbral de significación de forma continua en los desfases Lag = 0, Lag = 1 y Lag = 2, demostrando un acoplamiento perfecto y prolongado donde las oscilaciones de la presa impactan de inmediato y durante los dos años siguientes en el felino. 
+
+Este patrón contrasta con la Zona 3, donde sobresale de manera única e isolada la barra de Lag = 1. Esto representa el fenómeno de retraso reproductivo puro: el superávit de energía capturado en un año de abundancia de conejos se traduce matemáticamente en un aumento del éxito de las camadas exactamente 12 meses después. 
+
+La Zona 4 exhibe una tendencia intermedia con una respuesta mixta concentrada entre el año corriente y el posterior.
+
+Por último, la gráfica de la Zona 2 muestra un comportamiento plano donde ninguna barra supera el límite de significación estadística. Este desfase con correlación nula (0) en todos los escenarios temporales es la evidencia matemática definitiva de un sistema completamente desacoplado. Nos indica que la demografía del lince en esta región es totalmente independiente de los ciclos demográficos del conejo de monte, confirmando que la población del felino se sostiene gracias a la explotación de recursos alimentarios alternativos propios de su entorno geográfico.
+
+#4.7. Ratio conejo/lince
+
+Podemos sacar el ratio Conejo/Lince por zona. Esto es interesante también para nuestro análisis.
+Lo calculamos y lo introducimos en una tabla para mostrarlo por pantalla.
+
+```{r}
+# Calculamos el total de conejos y linces por zona y sacamos el ratio
+tabla_ratios <- datos_zonas_ancho %>%
+  group_by(Zona) %>%
+  summarise(
+    Total_Conejos = sum(Conejo),
+    Total_Linces = sum(Lince)
+  ) %>%
+  mutate(
+    Ratio_Conejo_Lince = Total_Conejos / Total_Linces
+  )
+
+# Mostramos el resultado en la consola
+print(tabla_ratios)
+```
+
+El cálculo del ratio (Conejo/Lince) actúa como un indicador de la "despensa" disponible por cada depredador, permitiendo explicar la presencia o ausencia de conexión en las gráficas anuales previas. 
+
+En la Zona 3, el ratio excepcionalmente alto (53.50) revela una superabundancia de alimento para una población de linces muy reducida; este exceso de recursos elimina las tensiones por subsistencia y justifica ecológicamente por qué la población del felino responde con un cómodo retraso de un año (Lag = 1) tras los picos de su presa. 
+
+Por el contrario, en las Zonas 1 y 4, los ratios caen drásticamente a valores críticos cercanos a 7 conejos por lince, reflejando un escenario de recursos muy ajustados. Esta escasez relativa es la causa directa del acoplamiento continuo e inmediato (Lag 0 a 2) visto en la Zona 1, donde cualquier oscilación en el alimento arrastra de forma sensible a la curva del felino.
+
+La Zona 2 presenta la situación más interesante del análisis. Aunque su ratio (7.25) es casi idéntico al de las zonas equilibradas, este núcleo sostiene a la mayor comunidad de depredadores del estudio (234 linces). 
+
+Al cruzar este dato con su gráfica temporal —que reflejó una correlación nula— podría confirmarse  que una población tan masiva no podría sobrevivir de forma exclusiva con tan pocos conejos. Por tanto, este ratio bajo podría demostrar matemáticamente que los linces de la Zona 2 han diversificado su dieta explotando otros recursos de la región, rompiendo la dependencia trófica obligatoria y permitiendo que sus curvas demográficas evolucionen por libre.
+
+#4.8 Análisis de solapamiento estacional
 
 Para hacer analisis de solapamiento estacional quitamos las filas en las que no existe dato de mes 
 ```{r}
@@ -2421,9 +2545,17 @@ cnj_Z4_mes <- cnj_Z4 %>% filter(!is.na(month))
 ```
 
 
-##7.Análisis de solapamiento estacional
-
 Vamos a ver si los comportamientos de los conejos se solapan con los comportamientos del lince en cada una de las zonas, gracias a esto podremos saber si sus ritmos biológicos coinciden y si dependen el uno del otro.
+
+Una de las herramientas que utilizaremos es el coeficiente de Pianka:
+
+El Coeficiente de Solapamiento de Pianka es una métrica estadística utilizada en ecología para cuantificar el grado de coincidencia en el uso de un recurso común entre dos especies. En este análisis, el recurso evaluado es el tiempo, concretamente la distribución mensual de los avistamientos a lo largo del año. El índice genera un valor matemático acotado entre 0 (ausencia total de coincidencia temporal) y 1 (sincronización mensual perfecta). Su utilidad radica en que permite transformar las curvas visuales de actividad en un valor objetivo estandarizado, aportando información clave sobre el grado de acoplamiento conductual entre el depredador y su presa en cada territorio
+
+Tambien utilizaremos gráficas de solapamiento estacional:
+
+Las gráficas de solapamiento estacional, por su parte, representan la frecuencia mensual relativa de los avistamientos de cada especie, donde las áreas de intersección evidencian los momentos del año de coexistencia real. El perfil de las curvas complementa los índices analizados, mostrando visualmente cómo interactúan cronológicamente en el campo.
+
+
 ```{r}
 library(tidyr)
 library(ggplot2)
@@ -2502,16 +2634,29 @@ ggplot(datos_estacionales_grafico, aes(x = factor(month), y = Proporcion, fill =
 
 #Correlación de Pearson, con climatología
 ```
+Los valores obtenidos revelan escenarios ecológicos muy diversos que permiten teorizar sobre el comportamiento del lince en cada zona:
+
+Zona 1 (Pianka: 0.790): Presenta un solapamiento muy elevado. Este resultado sugiere la existencia de una alta sincronización estacional, lo que nos permite suponer que, debido a la escasez relativa de presas detectada en los ratios anuales, el lince se ve obligado a concentrar su actividad en los mismos meses en los que el conejo está más disponible.
+
+Zona 4 (Pianka: 0.504): Muestra un solapamiento moderado. La distribución sugiere un equilibrio intermedio, donde los ciclos biológicos de ambas especies coinciden de manera regular a lo largo de las estaciones.
+
+Zona 3 (Pianka: 0.417): Ofrece un índice moderado-bajo. El desfase visual en la gráfica (con un pico de conejos en primavera y de linces en julio) nos invita a plantear la hipótesis de que, al existir una superabundancia de alimento, el lince goza de mayor libertad temporal; el pico estival del felino podría responder, por ejemplo, al momento en que las madres comienzan a campear con sus cachorros.
+
+Zona 2 (Pianka: 0.359): Registra el valor más bajo del estudio. Este notable desajuste estacional apoya la teoría de que la población de linces de esta región podría estar supeditada a dinámicas ambientales distintas a las del lagomorfo, reforzando la sospecha de una dieta diversificada.
+
+
 Podriamos investigar de que se esta alimentando el Lince en la zona dos que no es el conejo. En la zona uno la correlación es muy grande, los conejos son escasos o mas bien justos y no tienen los linces otra forma de comida de manera que se ven obligados a adaptarse a los patrones de los conejos. En la zona dos podemos ver que no hay correlacion entre los linces y los conejos, posiblemente esto se deba a que en estas zonas tal como sospechábamos el lince se alimenta de otros animales que no son los conejos. Casualmente tenemos pico de Linces en épocas de migración de aves. En la zona 3 lo que ocurre es que hay conejos de sobra, por tanto podemos concluir que habiendo tantísima comida el lince no se ve obligado como si ocurre en la zona 1 a adaptarse a los patrones del conejo, tambien podriamos pensar que igual que en la zona 2 existe una temporada en la que el lince no se alimenta de conejos si no de otras especies. Vemos ademas que hay un pico en verano, cuando las madres empiezan a salir con sus cachorros. En la zona 4 vemos un pico de actividad en el mes de febrero que es cuando buscan pareja. Aquí hay un solapamiento medio, quizá por falta de datos. 
 
+Sobre las graficas: mientras que en la Zona 1 las líneas de ambas especies discurren paralelas reflejando estabilidad, en la Zona 2 se observa una anomalía muy marcada: un pico masivo de avistamientos de lince concentrado en el mes de noviembre, periodo en el que la curva del conejo permanece plana. Visualmente, este desfase estacional nos permite teorizar que en dicho territorio el lince podría estar respondiendo a un impulso biológico ajeno a su presa principal, como podría ser el aprovechamiento de recursos invernales alternativos en la región o factores vinculados a su ciclo de celo temprano.
 
 
 
 
 
-##8. Mapa de solapamiento
 
-Vamos a hacer un mapa de calor por densidad de kernel a ver si las poblaciones de linces se agrupan cerca de las poblaciones de conejos, a ver si encontramos algún dato interesante
+#4.9. Mapa de solapamiento
+
+Para concluir esta parte vamos a hacer un mapa de calor por densidad de kernel a ver si las poblaciones de linces se agrupan cerca de las poblaciones de conejos, a ver si encontramos algún dato interesante.
 
 ```{r}
 library(dplyr)
@@ -2578,6 +2723,6 @@ ggplot() +
   )
 ```
 
-Los datos concuerdan con las hipotesis de las zonas.
+Con el mapa pretendíamos intentar visualizar si las poblaciones de linces parecían ser avistadas alrededor de las poblaciones de conejos, o si estaban alejadas. Lamentablemente utilizando esta herramienta no podemos visualizar ningún patrón útil, no obstante queda aquí este mapa en el que se visualizan en azul los avistamientos de conejos y en rojo los del lince como curiosidad.
 
 
