@@ -474,6 +474,20 @@ Por su parte, el mapa de calor del quebrantahuesos muestra evoluciones mucho má
 En conclusión, es necesario hacer una distinción clara entre ambas especies. En el caso del lince, este gráfico realmente no nos permite sacar grandes conclusiones: los volúmenes son tan bajos y erráticos que no se observa una influencia clara de las zonas protegidas sobre las dinámicas de las zonas no protegidas. Por el contrario, en el caso del quebrantahuesos, la lectura es muy distinta. La fuerte similitud en las variaciones sugiere una estrecha interconexión (una dinámica de "fuente-sumidero"). Las zonas protegidas actúan como el núcleo vital y el motor de la especie: los factores globales afectan a ambas zonas a la vez, y cuando la población prospera en las áreas protegidas, el excedente termina expandiéndose hacia los territorios no protegidos.
 
 
+
+```{r}
+prepare_period_data <- function(df, species_name, target_years) {
+  df %>%
+    filter(año %in% target_years) %>%
+    mutate(zone = ifelse(in_protected, "Protegida", "No protegida")) %>%
+    group_by(año, zone) %>%
+    summarise(total = n(), .groups = "drop") %>%
+    complete(año = target_years, zone, fill = list(total = 0)) %>%
+    mutate(species = species_name)
+}
+```
+
+
 ```{r}
 
 
