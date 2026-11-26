@@ -26,3 +26,6 @@ lynx_sf_protected.rds
 quebr_sf_protected.rds
 protected_union.rds
 cnj_cmn.csv
+
+# Excepción: informe publicado en GitHub Pages
+!docs/index.html
